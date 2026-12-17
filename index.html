@@ -1,0 +1,1858 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="行動打卡">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>行動打卡</title>
+<style>
+:root{
+  --bg:#0f172a; --card:#ffffff; --ink:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --ok:#059669; --okbg:#ecfdf5; --warn:#d97706; --warnbg:#fffbeb;
+  --bad:#dc2626; --badbg:#fef2f2; --brand:#2563eb; --brand2:#1d4ed8;
+  --radius:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  /* 深→淺用漸層柔和過渡，避免卡片剛好壓在硬邊界上；過渡在卡片開始前就收完 */
+  background:linear-gradient(180deg,#0f172a 0,#16223a 155px,#54627c 200px,#d5dde7 232px,#f1f5f9 260px,#f1f5f9 100%);
+  background-attachment:fixed; color:var(--ink); min-height:100vh;
+  padding:0 16px calc(28px + env(safe-area-inset-bottom));
+  padding-top:calc(14px + env(safe-area-inset-top));
+}
+.wrap{max-width:460px;margin:0 auto}
+.hidden{display:none !important}
+
+/* 頂部 */
+.top{display:flex;align-items:center;justify-content:space-between;color:#fff;margin-bottom:14px}
+.who{min-width:0}
+.who b{display:block;font-size:19px;font-weight:700;letter-spacing:.5px}
+.who span{font-size:13px;color:#94a3b8}
+.linkbtn{background:rgba(255,255,255,.12);color:#e2e8f0;border:0;border-radius:999px;
+  padding:7px 14px;font-size:13px;font-family:inherit;cursor:pointer}
+.linkbtn:active{background:rgba(255,255,255,.22)}
+
+/* 時鐘 */
+.clock{text-align:center;color:#fff;margin:4px 0 18px}
+.clock .t{font-size:52px;font-weight:200;letter-spacing:2px;line-height:1.1;
+  font-variant-numeric:tabular-nums}
+.clock .t small{font-size:24px;opacity:.6;margin-left:2px}
+.clock .d{font-size:14px;color:#94a3b8;margin-top:4px}
+
+/* 卡片 */
+.card{background:var(--card);border-radius:var(--radius);padding:18px;margin-bottom:14px;
+  box-shadow:0 4px 18px rgba(15,23,42,.09)}
+.card h3{margin:0 0 12px;font-size:14px;color:var(--muted);font-weight:600;letter-spacing:.5px}
+
+/* 定位狀態 */
+#gpsCard{border-top:4px solid var(--muted);transition:border-color .25s;padding-top:15px}
+#gpsCard.ok{border-top-color:var(--ok)}
+#gpsCard.warn{border-top-color:var(--warn)}
+#gpsCard.bad{border-top-color:var(--bad)}
+.gps-head{display:flex;align-items:center;gap:9px;font-weight:700;font-size:16.5px;
+  letter-spacing:.3px;line-height:1.4}
+#gpsCard.ok .gps-head{color:#047857}
+#gpsCard.warn .gps-head{color:#b45309}
+#gpsCard.bad .gps-head{color:#b91c1c}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.dot.live{animation:pulse 1.6s infinite}
+#gpsCard.ok .dot{background:var(--ok)} #gpsCard.warn .dot{background:var(--warn)}
+#gpsCard.bad .dot{background:var(--bad)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+
+/* 距離／誤差兩格數字 */
+.gps-metrics{display:flex;gap:9px;margin-top:13px}
+.gps-metrics>div{flex:1;background:#f8fafc;border:1px solid var(--line);border-radius:12px;
+  padding:9px 6px;text-align:center}
+.gps-metrics b{display:block;font-size:21px;font-weight:700;line-height:1.15;
+  font-variant-numeric:tabular-nums;color:var(--ink)}
+.gps-metrics span{display:block;font-size:11px;color:var(--muted);margin-top:3px;letter-spacing:.3px}
+#gpsCard.ok  .m-dist b{color:var(--ok)}
+#gpsCard.bad .m-dist b{color:var(--bad)}
+#gpsCard.warn .m-acc b{color:var(--warn)}
+
+.gps-sub{margin-top:11px;font-size:13px;color:var(--muted);line-height:1.7}
+.bar{height:7px;border-radius:99px;background:var(--line);margin-top:13px;overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:99px;background:var(--ok);width:0;
+  transition:width .4s ease,background .3s}
+#gpsCard.warn .bar>i,#gpsCard.bad .bar>i{background:var(--bad)}
+
+/* 打卡按鈕 */
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.punch{border:0;border-radius:var(--radius);padding:24px 8px;font-family:inherit;color:#fff;
+  font-size:19px;font-weight:700;letter-spacing:2px;cursor:pointer;
+  box-shadow:0 6px 16px rgba(15,23,42,.14);transition:transform .08s,opacity .2s}
+.punch small{display:block;font-size:11.5px;font-weight:400;letter-spacing:1px;opacity:.85;margin-top:5px}
+.punch.in{background:linear-gradient(160deg,#10b981,#047857)}
+.punch.out{background:linear-gradient(160deg,#f97316,#c2410c)}
+.punch:active{transform:scale(.97)}
+.punch:disabled{opacity:.35;box-shadow:none;cursor:not-allowed}
+
+/* 紀錄 */
+.rec{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rec:last-child{border-bottom:0}
+.tag{font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px;flex:none}
+.tag.in{background:var(--okbg);color:var(--ok)} .tag.out{background:#fff7ed;color:#c2410c}
+.rec .tm{font-weight:700;font-variant-numeric:tabular-nums;font-size:15px}
+.rec .mt{color:var(--muted);font-size:12.5px;margin-left:auto;text-align:right}
+.empty{color:var(--muted);font-size:13.5px;text-align:center;padding:14px 0}
+
+/* 登入 */
+#loginView .card{margin-top:22px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;font-weight:600}
+.field input{width:100%;padding:14px;font-size:17px;font-family:inherit;border:1.5px solid var(--line);
+  border-radius:12px;background:#f8fafc;color:var(--ink)}
+.field input:focus{outline:0;border-color:var(--brand);background:#fff}
+.primary{width:100%;padding:15px;border:0;border-radius:12px;background:var(--brand);color:#fff;
+  font-size:16.5px;font-weight:700;font-family:inherit;cursor:pointer;letter-spacing:1px}
+.primary:active{background:var(--brand2)} .primary:disabled{opacity:.5}
+.check{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-bottom:16px}
+.check input{width:18px;height:18px;accent-color:var(--brand)}
+
+/* 查詢紀錄 */
+.qrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:9px}
+.qrow label{font-size:12.5px;color:var(--muted);font-weight:600;flex:none}
+.qrow input[type=date]{flex:1;min-width:0;padding:9px 10px;font-size:14px;font-family:inherit;
+  border:1.5px solid var(--line);border-radius:10px;background:#f8fafc;color:var(--ink)}
+.qrow input[type=date]:focus{outline:0;border-color:var(--brand);background:#fff}
+.qquick{margin-bottom:4px}
+.qquick .linkbtn{background:#f1f5f9;color:#475569;padding:7px 11px;font-size:12.5px}
+.qquick .linkbtn.on{background:#dbeafe;color:#1d4ed8}
+.qgo{margin-left:auto;border:0;border-radius:9px;background:var(--brand);color:#fff;
+  padding:8px 16px;font-size:13px;font-weight:700;font-family:inherit;letter-spacing:1px;cursor:pointer}
+.qgo:active{background:var(--brand2)}
+.qgo:disabled{opacity:.5}
+.qinfo{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:10px;
+  padding:8px 11px;font-size:12.5px;margin:10px 0 2px;line-height:1.6}
+.dsep{font-size:11.5px;color:var(--muted);font-weight:700;letter-spacing:.5px;
+  padding:11px 0 3px;border-bottom:1px solid var(--line)}
+
+/* 提示 / Toast */
+.note{font-size:12.5px;color:var(--muted);text-align:center;line-height:1.7;margin-top:10px}
+.banner{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:12px;
+  padding:11px 13px;font-size:12.5px;line-height:1.6;margin-bottom:14px;display:flex;gap:8px}
+.banner button{margin-left:auto;background:0;border:0;color:#1e40af;font-size:18px;cursor:pointer;padding:0 2px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(22px + env(safe-area-inset-bottom));
+  max-width:428px;margin:0 auto;padding:15px 17px;border-radius:14px;color:#fff;font-size:14.5px;
+  line-height:1.6;box-shadow:0 10px 30px rgba(0,0,0,.28);z-index:99;
+  transform:translateY(140%);transition:transform .32s cubic-bezier(.2,.9,.3,1)}
+#toast.show{transform:translateY(0)}
+#toast.ok{background:#047857} #toast.bad{background:#b91c1c} #toast.warn{background:#b45309}
+/* 超時提醒 */
+#remind{position:fixed;inset:0;z-index:95;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(69,26,3,0);transition:background .25s}
+#remind.on{background:rgba(69,26,3,.72)}
+#remind .rbox{width:100%;max-width:400px;background:#fff;border-radius:20px;overflow:hidden;
+  transform:scale(.88);opacity:0;transition:transform .3s cubic-bezier(.2,.9,.3,1),opacity .25s;
+  box-shadow:0 20px 60px rgba(0,0,0,.4)}
+#remind.on .rbox{transform:scale(1);opacity:1}
+.rhead{background:linear-gradient(160deg,#f59e0b,#c2410c);color:#fff;padding:22px 20px;text-align:center}
+.rhead .ic{font-size:38px;line-height:1}
+.rhead .ti{font-size:19px;font-weight:700;letter-spacing:3px;margin-top:8px}
+.rhead .tm{font-size:13px;opacity:.9;margin-top:5px;letter-spacing:1px}
+.rbody{padding:20px}
+.rbody .msg{font-size:15.5px;line-height:1.85;color:var(--ink);white-space:pre-wrap}
+.rbody .cnt{font-size:12px;color:var(--muted);text-align:center;margin-top:14px}
+.rbody button{width:100%;margin-top:16px;padding:15px;border:0;border-radius:13px;
+  background:linear-gradient(160deg,#f59e0b,#c2410c);color:#fff;font-family:inherit;
+  font-size:16px;font-weight:700;letter-spacing:2px;cursor:pointer}
+.rbody button:active{transform:scale(.98)}
+
+/* 今日提醒事項卡 */
+#rmdCard{border-top:4px solid var(--warn);padding-top:15px}
+#rmdCard h3{color:#b45309}
+.rmd{display:flex;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.rmd:last-child{border-bottom:0}
+.rmd .t{font-weight:700;font-variant-numeric:tabular-nums;color:#b45309;flex:none}
+.rmd .m{color:var(--muted);line-height:1.6}
+.rmd.done .t{color:var(--muted)}
+.rmd .ok{margin-left:auto;font-size:11px;color:var(--ok);flex:none}
+
+/* 打卡確認面板 */
+#confirm{position:fixed;inset:0;z-index:90;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(15,23,42,0);transition:background .25s}
+#confirm.on{background:rgba(15,23,42,.55)}
+#confirm .sheet{width:100%;max-width:460px;background:#fff;border-radius:22px 22px 0 0;
+  padding:24px 20px calc(22px + env(safe-area-inset-bottom));
+  max-height:94vh;overflow-y:auto;-webkit-overflow-scrolling:touch;  /* 小螢幕也能捲到按鈕 */
+  transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.9,.3,1);
+  box-shadow:0 -8px 40px rgba(15,23,42,.3)}
+#confirm.on .sheet{transform:translateY(0)}
+.sheet .grip{width:38px;height:4px;border-radius:99px;background:var(--line);margin:-8px auto 16px}
+.ctype{text-align:center;font-size:15px;font-weight:700;letter-spacing:3px;
+  padding:8px 0;border-radius:12px;color:#fff}
+.ctype.in{background:linear-gradient(160deg,#10b981,#047857)}
+.ctype.out{background:linear-gradient(160deg,#f97316,#c2410c)}
+.cwarn{margin-top:14px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;
+  border-radius:12px;padding:11px 13px;font-size:13px;line-height:1.65}
+/* 上班打卡前的提醒（三國語言） */
+.cnotice{background:#fef3c7;border:1.5px solid #f59e0b;border-radius:13px;
+  padding:13px 14px;margin:16px 0 4px}
+.cnotice .zh{font-size:15px;font-weight:700;color:#92400e;line-height:1.6}
+.cnotice .vi,.cnotice .en{font-size:11.5px;color:#a16207;line-height:1.55;margin-top:7px}
+.cacts{display:flex;gap:11px;margin-top:19px}
+.cacts button{flex:1;padding:16px 0;border:0;border-radius:14px;font-family:inherit;
+  font-size:16px;font-weight:700;letter-spacing:2px}
+.cacts .cancel{flex:0 0 88px;background:#f1f5f9;color:var(--muted)}
+.cacts .cancel:active{background:#e2e8f0}
+.cacts .go{color:#fff}
+.cacts .go.in{background:linear-gradient(160deg,#10b981,#047857)}
+.cacts .go.out{background:linear-gradient(160deg,#f97316,#c2410c)}
+.cacts .go:active{transform:scale(.98)}
+/* 倒數期間（規則放在 .in/.out 之後才蓋得掉漸層） */
+.cacts .go:disabled{background:#e2e8f0;color:#7c8ba3;letter-spacing:0;
+  padding:12px 8px;line-height:1.35;text-align:center}
+.cacts .go:disabled:active{transform:none}
+.cacts.waiting{align-items:stretch}
+.cacts .go .bzh{display:block;font-size:13.5px;font-weight:700;color:#5b6a83}
+.cacts .go .bvi,.cacts .go .ben{display:block;font-size:9.5px;font-weight:400;
+  margin-top:3px;line-height:1.35}
+.cacts .go .bcd{display:block;font-size:20px;font-weight:700;margin-top:6px;
+  color:#475569;font-variant-numeric:tabular-nums}
+
+#loader{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;
+  justify-content:center;z-index:100;color:#fff;font-size:15px;letter-spacing:1px}
+.spin{width:34px;height:34px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;
+  border-radius:50%;animation:sp .8s linear infinite;margin-right:12px}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* ── 語言切換 ── */
+.hdr-r{display:flex;align-items:center;gap:8px;flex:none}
+.who b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.langseg{display:inline-flex;background:rgba(255,255,255,.12);border-radius:999px;padding:3px}
+.langseg button{border:0;background:0;color:#cbd5e1;font-family:inherit;font-size:12px;font-weight:700;
+  padding:5px 9px;border-radius:999px;cursor:pointer;letter-spacing:.3px;line-height:1.2}
+.langseg button.on{background:#fff;color:#0f172a}
+.loginlang{display:flex;justify-content:center;margin:18px 0 0}
+
+/* ── 補卡／簽核卡片 ── */
+#patchCard{border-top:4px solid #6366f1;padding-top:15px}
+#apprCard{border-top:4px solid #7c3aed;padding-top:15px}
+.chead{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.chead h3{margin:0}
+.chead .qgo{margin-left:auto}
+.cbadge{background:#7c3aed;color:#fff;border-radius:99px;font-size:11.5px;padding:2px 8px;font-weight:700}
+
+/* 公告 */
+#annCard{border-top:4px solid #2563eb;padding-top:15px}
+#annCard h3{color:#1d4ed8}
+#annCard .cbadge{background:#dc2626}
+.ann{padding:12px 0;border-bottom:1px solid var(--line)}
+.ann:last-child{border-bottom:0}
+.ann .at{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ann .at b{font-size:15px;line-height:1.45}
+.ann .new{background:#fee2e2;color:#b91c1c;border-radius:99px;font-size:10.5px;padding:2px 8px;font-weight:700;flex:none}
+.ann .dt{color:var(--muted);font-size:11.5px;margin-left:auto;flex:none}
+.ann .ab{margin-top:6px;font-size:13.5px;line-height:1.7;white-space:pre-wrap;color:#1f2937}
+.ann .aack{margin-top:10px;display:flex;align-items:center;gap:10px}
+.ann .aack button{background:#1d4ed8;border:0;color:#fff;border-radius:10px;padding:10px 18px;
+  font-size:14px;font-weight:700}
+.ann .aack button:disabled{opacity:.55}
+.ann .done{color:var(--ok);font-size:12.5px;font-weight:700}
+.pquota{font-size:12.5px;color:var(--muted);line-height:1.7;margin-bottom:4px}
+.pitem{padding:12px 0;border-bottom:1px solid var(--line)}
+.pitem:last-child{border-bottom:0}
+.prow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.prow .pd{font-weight:700;font-size:14.5px;font-variant-numeric:tabular-nums}
+.pitem.voided .pd{text-decoration:line-through;color:var(--muted)}
+.pmeta{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.7;word-break:break-word}
+.ps{font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;flex:none}
+.ps.s-pending{background:#fef3c7;color:#b45309}
+.ps.s-approved{background:var(--okbg);color:var(--ok)}
+.ps.s-rejected{background:var(--badbg);color:var(--bad)}
+.ps.s-withdrawn,.ps.s-voided{background:#f1f5f9;color:#64748b}
+.tag.patch{background:#eef2ff;color:#4f46e5}
+.over{color:var(--bad);font-weight:700;font-size:12px}
+.mini{margin-left:auto;border:1px solid var(--line);background:#fff;color:#475569;border-radius:8px;
+  padding:5px 11px;font-size:12.5px;font-family:inherit;cursor:pointer;flex:none}
+.mini.go{background:#7c3aed;border-color:#7c3aed;color:#fff;font-weight:700}
+
+/* ── 補卡表單／簽核面板（底部滑出） ── */
+.ovl{position:fixed;inset:0;z-index:92;display:flex;align-items:flex-end;justify-content:center;
+  background:rgba(15,23,42,0);transition:background .25s}
+.ovl.on{background:rgba(15,23,42,.55)}
+.ovl .sheet{width:100%;max-width:460px;background:#fff;border-radius:22px 22px 0 0;
+  padding:24px 20px calc(22px + env(safe-area-inset-bottom));max-height:94vh;overflow-y:auto;
+  -webkit-overflow-scrolling:touch;transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.9,.3,1);
+  box-shadow:0 -8px 40px rgba(15,23,42,.3)}
+.ovl.on .sheet{transform:translateY(0)}
+.sh-title{font-size:16px;font-weight:700;text-align:center;margin-bottom:14px;letter-spacing:.5px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.seg button{padding:12px 6px;border:1.5px solid var(--line);border-radius:12px;background:#f8fafc;
+  font-family:inherit;font-size:15px;font-weight:700;color:#475569;cursor:pointer}
+.seg button.on.in{border-color:#059669;background:var(--okbg);color:#047857}
+.seg button.on.out{border-color:#ea580c;background:#fff7ed;color:#c2410c}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:12px}
+.fl{margin-bottom:12px}
+.frow .fl{margin-bottom:0}
+.fl label{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:5px}
+.fl input,.fl textarea{width:100%;padding:11px;font-size:15px;font-family:inherit;border:1.5px solid var(--line);
+  border-radius:11px;background:#f8fafc;color:var(--ink);min-width:0}
+.fl textarea{min-height:78px;resize:vertical;line-height:1.55}
+.fl input:focus,.fl textarea:focus{outline:0;border-color:var(--brand);background:#fff}
+.fhint{font-size:12px;color:var(--muted);margin:0 0 10px;line-height:1.6}
+.fwarn{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:11px;padding:10px 12px;
+  font-size:12.5px;line-height:1.65;margin-bottom:10px}
+.sacts{display:flex;gap:10px;margin-top:14px}
+.sacts button{flex:1;padding:15px 0;border:0;border-radius:13px;font-family:inherit;font-size:15.5px;
+  font-weight:700;letter-spacing:.5px;cursor:pointer}
+.sacts .cancel{flex:0 0 88px;background:#f1f5f9;color:var(--muted)}
+.sacts .send{background:var(--brand);color:#fff}
+.sacts .rej{background:#fef2f2;color:#b91c1c;border:1.5px solid #fecaca}
+.sacts .apv{background:linear-gradient(160deg,#10b981,#047857);color:#fff}
+.sacts button:disabled{opacity:.5}
+.dinfo{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:13.5px;
+  line-height:1.85;margin-bottom:12px;word-break:break-word}
+.dinfo .k{color:var(--muted);display:inline-block;min-width:5.5em}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- ══════════ 登入 ══════════ -->
+  <div id="loginView" class="hidden">
+    <div class="loginlang">
+      <div class="langseg">
+        <button data-lang="zh">中文</button><button data-lang="vi">Tiếng Việt</button><button data-lang="en">English</button>
+      </div>
+    </div>
+    <div class="clock" style="margin-top:18px">
+      <div class="t" style="font-size:30px;font-weight:600;letter-spacing:4px" data-i18n="app.title">行動打卡</div>
+      <div class="d" id="loginSub" data-i18n="login.sub">請輸入員工編號與 PIN 碼</div>
+    </div>
+    <div class="card">
+      <div class="field">
+        <label for="empId" data-i18n="login.empId">員工編號</label>
+        <input id="empId" type="text" inputmode="text" autocomplete="username"
+               autocapitalize="characters" data-i18n-ph="login.empIdPh">
+      </div>
+      <div class="field">
+        <label for="pin" data-i18n="login.pin">PIN 碼</label>
+        <input id="pin" type="password" inputmode="numeric" autocomplete="current-password"
+               data-i18n-ph="login.pinPh">
+      </div>
+      <label class="check"><input id="remember" type="checkbox" checked><span data-i18n="login.remember">在這支手機記住我</span></label>
+      <button id="loginBtn" class="primary" data-i18n="login.btn">登　入</button>
+      <div class="note" data-i18n-html="login.note"></div>
+    </div>
+  </div>
+
+  <!-- ══════════ 主畫面 ══════════ -->
+  <div id="mainView" class="hidden">
+    <div class="top">
+      <div class="who"><b id="uName">—</b><span id="uMeta">—</span></div>
+      <div class="hdr-r">
+        <div class="langseg">
+          <button data-lang="zh">中</button><button data-lang="vi">VI</button><button data-lang="en">EN</button>
+        </div>
+        <button class="linkbtn" id="logoutBtn" data-i18n="main.logout">登出</button>
+      </div>
+    </div>
+
+    <div class="clock">
+      <div class="t" id="clockT">--:--<small id="clockS">:--</small></div>
+      <div class="d" id="clockD">—</div>
+    </div>
+
+    <div id="installBanner" class="banner hidden">
+      <div data-i18n-html="banner.install"></div>
+      <button id="closeBanner">×</button>
+    </div>
+
+    <div class="card" id="gpsCard">
+      <div class="gps-head"><span class="dot live"></span><span id="gpsTitle">…</span></div>
+      <div class="gps-metrics hidden" id="gpsMetrics"></div>
+      <div class="gps-sub" id="gpsSub"></div>
+      <div class="bar"><i id="gpsBar"></i></div>
+    </div>
+
+    <div class="btns">
+      <button class="punch in"  id="btnIn"  disabled><span data-i18n="punch.in">上班打卡</span><small data-i18n="punch.inSub">CLOCK IN</small></button>
+      <button class="punch out" id="btnOut" disabled><span data-i18n="punch.out">下班打卡</span><small data-i18n="punch.outSub">CLOCK OUT</small></button>
+    </div>
+
+    <div class="card hidden" id="annCard">
+      <div class="chead"><h3 data-i18n="ann.title">公告</h3><span class="cbadge hidden" id="annCnt">0</span></div>
+      <div id="annList"></div>
+    </div>
+
+    <!-- 主管才看得到 -->
+    <div class="card hidden" id="apprCard">
+      <div class="chead"><h3 data-i18n="appr.title">待我簽核</h3><span class="cbadge hidden" id="apprCnt">0</span></div>
+      <div id="apprList"></div>
+    </div>
+
+    <div class="card hidden" id="rmdCard">
+      <h3 data-i18n="rmd.title">今日提醒事項</h3>
+      <div id="rmdList"></div>
+    </div>
+
+    <div class="card">
+      <h3 data-i18n="today.title">今日打卡紀錄</h3>
+      <div id="todayList"></div>
+    </div>
+
+    <div class="card" id="patchCard">
+      <div class="chead"><h3 data-i18n="patch.title">忘刷卡補卡</h3>
+        <button class="qgo" id="patchNew" data-i18n="patch.new">＋ 申請補卡</button></div>
+      <div class="pquota" id="patchQuota"></div>
+      <div id="patchList"></div>
+    </div>
+
+    <div class="card">
+      <h3 data-i18n="hist.title">查詢紀錄</h3>
+      <div class="qrow">
+        <label data-i18n="hist.from">起</label><input type="date" id="qFrom">
+        <label data-i18n="hist.to">迄</label><input type="date" id="qTo">
+      </div>
+      <div class="qrow qquick">
+        <button class="linkbtn" data-q="thisMonth" data-i18n="hist.thisMonth">本月</button>
+        <button class="linkbtn" data-q="lastMonth" data-i18n="hist.lastMonth">上月</button>
+        <button class="linkbtn" data-q="7d" data-i18n="hist.7d">近 7 天</button>
+        <button class="linkbtn" data-q="30d" data-i18n="hist.30d">近 30 天</button>
+        <button class="qgo" id="histBtn" data-i18n="hist.go">查　詢</button>
+      </div>
+      <div id="histInfo" class="qinfo hidden"></div>
+      <div id="histList"></div>
+    </div>
+
+    <div class="note" data-i18n="note.server">打卡時間以伺服器時間為準，手機時間不影響紀錄。</div>
+  </div>
+</div>
+
+<!-- ══════════ 超時提醒 ══════════ -->
+<div id="remind" class="hidden">
+  <div class="rbox">
+    <div class="rhead">
+      <div class="ic">⏰</div>
+      <div class="ti" data-i18n="rmd.popTitle">超時提醒</div>
+      <div class="tm" id="rTime">—</div>
+    </div>
+    <div class="rbody">
+      <div class="msg" id="rMsg"></div>
+      <div class="cnt hidden" id="rCnt"></div>
+      <button id="rOk" data-i18n="rmd.ok">我知道了</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 打卡確認 ══════════ -->
+<div id="confirm" class="hidden">
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="ctype" id="cType">—</div>
+    <div class="cnotice hidden" id="cNotice">
+      <div class="zh" id="cNoticeZh"></div>
+      <div class="vi" id="cNoticeVi"></div>
+      <div class="en" id="cNoticeEn"></div>
+    </div>
+    <div class="cwarn hidden" id="cWarn"></div>
+    <div class="cacts">
+      <button class="cancel" id="cCancel" data-i18n="confirm.cancel">取消</button>
+      <button class="go" id="cGo">—</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 補卡申請表單 ══════════ -->
+<div id="patchSheet" class="ovl hidden">
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="sh-title" data-i18n="patch.formTitle">申請補卡</div>
+    <div class="fl"><label data-i18n="patch.type">補卡類型</label>
+      <div class="seg">
+        <button class="in" data-pt="上班" data-i18n="type.上班">上班</button>
+        <button class="out" data-pt="下班" data-i18n="type.下班">下班</button>
+      </div>
+    </div>
+    <div class="frow">
+      <div class="fl"><label data-i18n="patch.date">日期</label><input type="date" id="pfDate"></div>
+      <div class="fl"><label data-i18n="patch.time">時間</label><input type="time" id="pfTime"></div>
+    </div>
+    <div class="fhint" id="pfRule"></div>
+    <div class="fl"><label data-i18n="patch.reason">原因</label>
+      <textarea id="pfReason" maxlength="200" data-i18n-ph="patch.reasonPh"></textarea></div>
+    <div class="fwarn hidden" id="pfOver"></div>
+    <div class="sacts">
+      <button class="cancel" id="pfCancel" data-i18n="patch.cancel">取消</button>
+      <button class="send" id="pfSend" data-i18n="patch.submit">送出申請</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 主管簽核面板 ══════════ -->
+<div id="decideSheet" class="ovl hidden">
+  <div class="sheet">
+    <div class="grip"></div>
+    <div class="sh-title" data-i18n="appr.decideTitle">簽核補卡申請</div>
+    <div class="dinfo" id="dInfo"></div>
+    <div class="fl"><label data-i18n="appr.comment">簽核意見</label>
+      <textarea id="dComment" maxlength="200" data-i18n-ph="appr.commentPh"></textarea></div>
+    <div class="sacts">
+      <button class="cancel" id="dCancel" data-i18n="confirm.cancel">取消</button>
+      <button class="rej" id="dReject" data-i18n="appr.reject">駁回</button>
+      <button class="apv" id="dApprove" data-i18n="appr.approve">核准</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<div id="loader" class="hidden"><span class="spin"></span><span id="loaderMsg">…</span></div>
+
+<script src="./bridge.js"></script>
+<script>
+/* ════════════════════════════════════════════════════════════
+   ★★★ 唯一需要修改的地方 ★★★
+   把 Apps Script 部署後拿到的「網頁應用程式」網址貼在這裡
+   （長得像 https://script.google.com/macros/s/AKfycb.../exec）
+   ════════════════════════════════════════════════════════════ */
+
+
+/* ────────────────────────────────────────────────────────────
+   打卡確認面板上的提醒文字（三國語言，不論介面切換成哪種語言都三語同時顯示）
+   showOn: '上班' 只在上班打卡出現；改成 '下班' 或 'both' 即可調整
+   不需要提醒就把 zh / vi / en 三行都清空
+   ──────────────────────────────────────────────────────────── */
+const NOTICE = {
+  showOn: '上班',
+  countdown: 5,          // 顯示提醒時，「確認打卡」要等幾秒才能按（0＝不等待）
+  zh: '打卡前請先至 UOF 完成下班打卡。',
+  vi: 'Trước khi chấm công, vui lòng hoàn tất thao tác chấm công tan ca trên hệ thống UOF.',
+  en: 'Before clocking in, please complete the clock-out procedure on the UOF system.',
+  // 倒數期間顯示在確認鈕上的字
+  waitZh: '請詳閱提醒',
+  waitVi: 'Vui lòng đọc kỹ thông báo nhắc nhở.',
+  waitEn: 'Please read the reminder carefully.'
+};
+
+/* ════════════════════════════════════════════════════════════
+   介面文字（中文／越南文／英文）
+   ※ 越南文與英文為機器翻譯等級，未經母語人士校稿；若同仁反映用語不順，直接改這裡即可。
+   ※ 鍵名以「type.上班」「ps.待審」這種中文結尾的，是對應後端傳來的中文值，請勿更改鍵名。
+   ════════════════════════════════════════════════════════════ */
+const I18N = {
+  zh: {
+    'app.title': '行動打卡',
+    'login.sub': '請輸入員工編號與 PIN 碼', 'login.empId': '員工編號', 'login.empIdPh': '工號：PXXXXXXX',
+    'login.pin': 'PIN 碼', 'login.pinPh': '西元出生年月日', 'login.remember': '在這支手機記住我',
+    'login.btn': '登　入', 'login.note': '忘記 PIN 碼請洽人資重設。<br>本系統會在打卡當下記錄你的所在位置。',
+    'login.needBoth': '請輸入員工編號與 PIN 碼', 'login.cannotConnect': '無法連線：{msg}',
+    'main.logout': '登出', 'main.logoutConfirm': '確定要登出嗎？',
+    'banner.install': '把這頁「加入主畫面」，之後就能像 App 一樣一鍵開啟。<br><b>iPhone</b>：分享 → 加入主畫面　<b>Android</b>：右上 ⋮ → 安裝應用程式',
+    'gps.locating': '定位中…', 'gps.locatingSub': '正在取得手機定位，第一次可能需要 5～15 秒。',
+    'gps.noSupport': '此裝置不支援定位', 'gps.noSupportSub': '請改用 Chrome 或 Safari 開啟。',
+    'gps.noHttps': '網址不是 HTTPS', 'gps.noHttpsSub': '瀏覽器只允許在 https:// 網址下取得定位，請確認開啟的是人資提供的正式網址。',
+    'gps.denied': '定位權限被拒絕', 'gps.deniedSub': '請到手機「設定 → 瀏覽器 → 位置」開啟權限，或點網址列左側的鎖頭圖示允許定位，然後重新整理。',
+    'gps.timeout': '定位逾時', 'gps.timeoutSub': '訊號不佳，請走到戶外或靠近窗邊，稍候會自動重試。',
+    'gps.fail': '無法取得定位', 'gps.failSub': '請確認手機的「定位服務」已開啟。',
+    'gps.noLoc': '尚未設定打卡地點', 'gps.noLocSub': '請聯絡人資在系統中設定公司座標。',
+    'gps.weak': '定位訊號不穩', 'gps.weakSub': '定位誤差超過 ±{limit} 公尺，請走到戶外或靠近窗邊，等訊號穩定再打卡。',
+    'gps.inside': '已在「{name}」範圍內',
+    'gps.outside': '不在打卡範圍內', 'gps.outsideSub': '請靠近「{name}」，進入 {radius} 公尺範圍內才能打卡。',
+    'gps.metersAllow': '公尺　允許 {radius}', 'gps.accuracy': '定位誤差（公尺）',
+    'punch.in': '上班打卡', 'punch.out': '下班打卡', 'punch.inSub': 'CLOCK IN', 'punch.outSub': 'CLOCK OUT',
+    'type.上班': '上班', 'type.下班': '下班',
+    'result.超出範圍': '超出範圍', 'result.補卡': '補卡', 'result.人資補登': '人資補登',
+    'rmd.title': '今日提醒事項', 'rmd.read': '已讀', 'rmd.popTitle': '超時提醒',
+    'rmd.popTime': '預定時間　{time}', 'rmd.more': '尚有 {n} 則提醒', 'rmd.ok': '我知道了',
+    'today.title': '今日打卡紀錄', 'today.empty': '今天還沒有打卡紀錄', 'unit.m': '{d} 公尺',
+    'hist.title': '查詢紀錄', 'hist.from': '起', 'hist.to': '迄', 'hist.thisMonth': '本月', 'hist.lastMonth': '上月',
+    'hist.7d': '近 7 天', 'hist.30d': '近 30 天', 'hist.go': '查　詢',
+    'hist.hint': '選好日期後按「查詢」', 'hist.loading': '查詢中…', 'hist.none': '這段期間沒有打卡紀錄',
+    'hist.info': '{from} ～ {to}　共 {n} 筆', 'hist.fail': '查詢失敗：{msg}', 'hist.needDates': '請先選擇起訖日期',
+    'confirm.cancel': '取消', 'confirm.go': '確認打卡',
+    'confirm.dup': '⚠ 你今天已經打過<b>{type}卡</b>（{times}）。<br>確定要再打一次嗎？',
+    'loading.default': '處理中…', 'loading.login': '登入中…', 'loading.locate': '確認位置中…', 'loading.send': '送出打卡…',
+    'punch.ok': '✓ {type}打卡成功　{time}　@{loc}（{dist} 公尺）',
+    'note.server': '打卡時間以伺服器時間為準，手機時間不影響紀錄。',
+    'err.noApi': '系統尚未設定 API 網址，請聯絡人資', 'err.http': '連線失敗（HTTP {status}）', 'err.generic': '操作失敗',
+    'err.NET_TIMEOUT': '連線逾時，網路訊號可能不穩，請稍後再試', 'err.NET_FAIL': '無法連線，請確認手機網路是否開啟',
+    'err.NET_BAD': '伺服器暫時沒有回應，請稍後再試', 'err.SYS_BUSY': '系統忙碌中，請稍候幾秒再試一次',
+    'ann.title': '公告', 'ann.new': '未讀', 'ann.ack': '我已閱讀', 'ann.acked': '✓ 已閱讀 {at}',
+    'ann.acking': '送出中…', 'ann.ackFail': '記錄已閱讀失敗，請稍後再試',
+    'loading.verify': '連線不穩，正在確認是否已打卡成功…',
+    'punch.okVerified': '✓ 已確認{type}打卡成功（{time}）', 'net.offline': '⚠ 網路不穩，畫面資料可能不是最新的',
+    'err.gpsDenied': '定位權限被拒絕，無法打卡', 'err.gpsFail': '取得定位失敗，請到訊號較好的地方再試',
+    'err.AUTH_NOT_FOUND': '查無此員工編號',
+    'err.AUTH_DISABLED': '此帳號已停用，請聯絡人資',
+    'err.AUTH_EXPIRED': '登入已失效（PIN 可能已被人資變更），請重新登入',
+    'err.AUTH_NO_PIN': '此帳號尚未設定 PIN 碼，請聯絡人資',
+    'err.AUTH_LOCKED': '此帳號因 PIN 連續輸入錯誤已暫時鎖定，請於 {min} 分鐘後再試，或聯絡人資解鎖。',
+    'err.AUTH_PIN_WRONG': 'PIN 碼不正確（已連續錯誤 {n} 次，達 {max} 次將鎖定 {min} 分鐘）',
+    'err.AUTH_PIN_LOCKED': 'PIN 碼連續輸入錯誤 {n} 次，已鎖定 {min} 分鐘。若非本人操作請通知人資。',
+    'err.PUNCH_TYPE': '打卡類型不正確',
+    'err.PUNCH_NO_GPS': '沒有取得定位座標，請確認已開啟定位權限',
+    'err.PUNCH_ACCURACY': '定位誤差 ±{acc} 公尺，超過允許的 ±{limit} 公尺。請走到戶外或靠近窗邊，等訊號穩定再打卡。',
+    'err.PUNCH_NO_LOCATION': '系統尚未設定任何啟用中的打卡地點，請聯絡人資',
+    'err.PUNCH_OUT_OF_RANGE': '目前位置距離「{name}」約 {dist} 公尺，超出允許範圍（{radius} 公尺），無法打卡。',
+    'err.PUNCH_COOLDOWN': '你在 {time} 已經打過「{type}」卡了，{min} 分鐘內不能重複打卡。',
+    'err.RANGE_ORDER': '起始日期不能晚於結束日期',
+    'err.RANGE_TOO_LONG': '查詢區間最長一年，請縮小範圍',
+    'err.PATCH_TYPE': '請選擇補上班卡或下班卡',
+    'err.PATCH_BAD_DATE': '請填寫正確的補卡日期與時間',
+    'err.PATCH_FUTURE': '補卡時間不能晚於現在',
+    'err.PATCH_TOO_OLD': '只能補 {days} 天內的卡',
+    'err.PATCH_NO_REASON': '請填寫補卡原因',
+    'err.PATCH_DUPLICATE': '{date} 已經有一張「{type}」補卡申請（{status}），不能重複申請',
+    'err.PATCH_BAD_DECISION': '簽核結果不正確',
+    'err.PATCH_NEED_COMMENT': '駁回請填寫原因',
+    'err.PATCH_NOT_FOUND': '找不到這張補卡申請',
+    'err.PATCH_NOT_PENDING': '這張申請目前是「{status}」，無法再變更',
+    'err.PATCH_NOT_APPROVER': '你不是這張申請的簽核主管',
+    'patch.title': '忘刷卡補卡', 'patch.new': '＋ 申請補卡',
+    'patch.quota': '本月已申請 {count}／{limit} 次　・　可補 {days} 天內的卡',
+    'patch.approverIs': '簽核主管：{name}', 'patch.toHr': '簽核：人資',
+    'patch.empty': '目前沒有補卡申請', 'patch.loading': '載入中…',
+    'patch.formTitle': '申請補卡', 'patch.type': '補卡類型', 'patch.date': '日期', 'patch.time': '時間',
+    'patch.reason': '原因', 'patch.reasonPh': '例如：手機沒電、忘記打卡、定位失敗',
+    'patch.rule': '可補 {days} 天內的卡，每月上限 {limit} 次',
+    'patch.overWarn': '⚠ 這會是 {ym} 第 {count} 次補卡，已超過每月上限 {limit} 次。仍可送出，但主管會看到超額標示。',
+    'patch.submit': '送出申請', 'patch.cancel': '取消',
+    'patch.sent': '✓ 已送出，等待 {name} 簽核', 'patch.sentHr': '✓ 已送出，等待人資簽核',
+    'patch.withdraw': '撤回', 'patch.withdrawConfirm': '確定要撤回這張補卡申請嗎？', 'patch.withdrawn': '✓ 已撤回',
+    'patch.applied': '申請於 {at}', 'patch.comment': '意見：{c}', 'patch.void': '作廢原因：{r}',
+    'patch.reasonLine': '原因：{r}', 'patch.who': '{name}（{id}）・{dept}', 'patch.nth': '當月第 {n} 次',
+    'patch.needFields': '請填寫日期、時間與原因', 'patch.future': '補卡時間不能晚於現在',
+    'signer.self': '本人撤回', 'signer.hr': '人資（戰情室代簽）',
+    'ps.待審': '待審', 'ps.核准': '核准', 'ps.駁回': '駁回', 'ps.撤回': '已撤回', 'ps.作廢': '已作廢',
+    'appr.title': '待我簽核', 'appr.empty': '目前沒有待簽核的申請', 'appr.approve': '核准', 'appr.reject': '駁回',
+    'appr.review': '簽核', 'appr.decideTitle': '簽核補卡申請', 'appr.comment': '簽核意見',
+    'appr.commentPh': '核准可不填；駁回請寫原因', 'appr.needComment': '駁回請填寫原因',
+    'appr.doneApprove': '✓ 已核准', 'appr.doneReject': '✓ 已駁回', 'appr.over': '超過每月上限 {limit} 次',
+    'appr.applicant': '申請人', 'appr.patch': '補卡', 'appr.reason': '原因', 'appr.applied': '申請時間'
+  },
+
+  vi: {
+    'app.title': 'Chấm công di động',
+    'login.sub': 'Vui lòng nhập mã nhân viên và mã PIN', 'login.empId': 'Mã nhân viên', 'login.empIdPh': 'Mã NV: PXXXXXXX',
+    'login.pin': 'Mã PIN', 'login.pinPh': 'Ngày tháng năm sinh (dương lịch)', 'login.remember': 'Ghi nhớ đăng nhập trên điện thoại này',
+    'login.btn': 'Đăng nhập', 'login.note': 'Quên mã PIN, vui lòng liên hệ phòng Nhân sự để cấp lại.<br>Hệ thống sẽ ghi nhận vị trí của bạn tại thời điểm chấm công.',
+    'login.needBoth': 'Vui lòng nhập mã nhân viên và mã PIN', 'login.cannotConnect': 'Không thể kết nối: {msg}',
+    'main.logout': 'Thoát', 'main.logoutConfirm': 'Bạn có chắc muốn đăng xuất?',
+    'banner.install': 'Thêm trang này vào màn hình chính để mở nhanh như một ứng dụng.<br><b>iPhone</b>: Chia sẻ → Thêm vào MH chính　<b>Android</b>: ⋮ góc trên → Cài đặt ứng dụng',
+    'gps.locating': 'Đang định vị…', 'gps.locatingSub': 'Đang lấy vị trí điện thoại, lần đầu có thể mất 5–15 giây.',
+    'gps.noSupport': 'Thiết bị không hỗ trợ định vị', 'gps.noSupportSub': 'Vui lòng mở bằng Chrome hoặc Safari.',
+    'gps.noHttps': 'Địa chỉ không phải HTTPS', 'gps.noHttpsSub': 'Trình duyệt chỉ cho phép định vị với địa chỉ https://. Vui lòng mở đúng đường dẫn do phòng Nhân sự cung cấp.',
+    'gps.denied': 'Quyền định vị bị từ chối', 'gps.deniedSub': 'Vui lòng vào “Cài đặt → Trình duyệt → Vị trí” để cấp quyền, hoặc nhấn biểu tượng ổ khóa trên thanh địa chỉ để cho phép, sau đó tải lại trang.',
+    'gps.timeout': 'Định vị quá thời gian', 'gps.timeoutSub': 'Tín hiệu yếu, vui lòng ra ngoài trời hoặc đến gần cửa sổ. Hệ thống sẽ tự thử lại.',
+    'gps.fail': 'Không lấy được vị trí', 'gps.failSub': 'Vui lòng kiểm tra “Dịch vụ định vị” trên điện thoại đã được bật.',
+    'gps.noLoc': 'Chưa thiết lập địa điểm chấm công', 'gps.noLocSub': 'Vui lòng liên hệ phòng Nhân sự để thiết lập tọa độ công ty.',
+    'gps.weak': 'Tín hiệu định vị không ổn định', 'gps.weakSub': 'Sai số định vị vượt quá ±{limit} mét. Vui lòng ra ngoài trời hoặc đến gần cửa sổ, chờ tín hiệu ổn định rồi chấm công.',
+    'gps.inside': 'Đang trong phạm vi “{name}”',
+    'gps.outside': 'Ngoài phạm vi chấm công', 'gps.outsideSub': 'Vui lòng đến gần “{name}”, trong phạm vi {radius} mét mới chấm công được.',
+    'gps.metersAllow': 'mét · cho phép {radius}', 'gps.accuracy': 'Sai số định vị (mét)',
+    'punch.in': 'Vào ca', 'punch.out': 'Tan ca', 'punch.inSub': '上班打卡', 'punch.outSub': '下班打卡',
+    'type.上班': 'Vào ca', 'type.下班': 'Tan ca',
+    'result.超出範圍': 'Ngoài phạm vi', 'result.補卡': 'Bổ sung công', 'result.人資補登': 'Nhân sự bổ sung',
+    'rmd.title': 'Nhắc nhở hôm nay', 'rmd.read': 'Đã xem', 'rmd.popTitle': 'Nhắc nhở quá giờ',
+    'rmd.popTime': 'Thời gian: {time}', 'rmd.more': 'Còn {n} nhắc nhở', 'rmd.ok': 'Tôi đã hiểu',
+    'today.title': 'Chấm công hôm nay', 'today.empty': 'Hôm nay chưa có dữ liệu chấm công', 'unit.m': '{d} mét',
+    'hist.title': 'Tra cứu lịch sử', 'hist.from': 'Từ', 'hist.to': 'Đến', 'hist.thisMonth': 'Tháng này', 'hist.lastMonth': 'Tháng trước',
+    'hist.7d': '7 ngày', 'hist.30d': '30 ngày', 'hist.go': 'Tra cứu',
+    'hist.hint': 'Chọn ngày rồi nhấn “Tra cứu”', 'hist.loading': 'Đang tra cứu…', 'hist.none': 'Không có dữ liệu chấm công trong khoảng thời gian này',
+    'hist.info': '{from} ～ {to} · {n} lượt', 'hist.fail': 'Tra cứu thất bại: {msg}', 'hist.needDates': 'Vui lòng chọn ngày bắt đầu và kết thúc',
+    'confirm.cancel': 'Hủy', 'confirm.go': 'Xác nhận',
+    'confirm.dup': '⚠ Hôm nay bạn đã chấm công <b>{type}</b> ({times}).<br>Bạn có chắc muốn chấm thêm lần nữa?',
+    'loading.default': 'Đang xử lý…', 'loading.login': 'Đang đăng nhập…', 'loading.locate': 'Đang xác nhận vị trí…', 'loading.send': 'Đang gửi dữ liệu…',
+    'punch.ok': '✓ Chấm công {type} thành công　{time}　@{loc} ({dist} mét)',
+    'note.server': 'Thời gian chấm công lấy theo máy chủ, giờ trên điện thoại không ảnh hưởng.',
+    'err.noApi': 'Hệ thống chưa cấu hình địa chỉ API, vui lòng liên hệ phòng Nhân sự', 'err.http': 'Kết nối thất bại (HTTP {status})', 'err.generic': 'Thao tác thất bại',
+    'err.NET_TIMEOUT': 'Kết nối quá thời gian, tín hiệu mạng có thể yếu, vui lòng thử lại sau', 'err.NET_FAIL': 'Không thể kết nối, vui lòng kiểm tra mạng điện thoại',
+    'err.NET_BAD': 'Máy chủ tạm thời không phản hồi, vui lòng thử lại sau', 'err.SYS_BUSY': 'Hệ thống đang bận, vui lòng đợi vài giây rồi thử lại',
+    'ann.title': 'Thông báo', 'ann.new': 'Chưa đọc', 'ann.ack': 'Tôi đã đọc', 'ann.acked': '✓ Đã đọc {at}',
+    'ann.acking': 'Đang gửi…', 'ann.ackFail': 'Ghi nhận đã đọc thất bại, vui lòng thử lại sau',
+    'loading.verify': 'Mạng không ổn định, đang kiểm tra đã chấm công thành công chưa…',
+    'punch.okVerified': '✓ Đã xác nhận chấm công {type} thành công ({time})', 'net.offline': '⚠ Mạng không ổn định, dữ liệu có thể chưa cập nhật',
+    'err.gpsDenied': 'Quyền định vị bị từ chối, không thể chấm công', 'err.gpsFail': 'Không lấy được vị trí, vui lòng đến nơi có tín hiệu tốt hơn',
+    'err.AUTH_NOT_FOUND': 'Không tìm thấy mã nhân viên',
+    'err.AUTH_DISABLED': 'Tài khoản đã bị vô hiệu hóa, vui lòng liên hệ phòng Nhân sự',
+    'err.AUTH_EXPIRED': 'Phiên đăng nhập đã hết hạn (có thể mã PIN đã được thay đổi), vui lòng đăng nhập lại',
+    'err.AUTH_NO_PIN': 'Tài khoản chưa có mã PIN, vui lòng liên hệ phòng Nhân sự',
+    'err.AUTH_LOCKED': 'Tài khoản tạm bị khóa do nhập sai PIN nhiều lần. Vui lòng thử lại sau {min} phút hoặc liên hệ phòng Nhân sự.',
+    'err.AUTH_PIN_WRONG': 'Mã PIN không đúng (đã sai {n} lần liên tiếp, sai {max} lần sẽ bị khóa {min} phút)',
+    'err.AUTH_PIN_LOCKED': 'Nhập sai PIN {n} lần liên tiếp, tài khoản bị khóa {min} phút. Nếu không phải bạn thao tác, vui lòng báo phòng Nhân sự.',
+    'err.PUNCH_TYPE': 'Loại chấm công không hợp lệ',
+    'err.PUNCH_NO_GPS': 'Không có tọa độ định vị, vui lòng kiểm tra quyền định vị',
+    'err.PUNCH_ACCURACY': 'Sai số định vị ±{acc} mét, vượt mức cho phép ±{limit} mét. Vui lòng ra ngoài trời hoặc gần cửa sổ, chờ tín hiệu ổn định.',
+    'err.PUNCH_NO_LOCATION': 'Hệ thống chưa có địa điểm chấm công, vui lòng liên hệ phòng Nhân sự',
+    'err.PUNCH_OUT_OF_RANGE': 'Vị trí hiện tại cách “{name}” khoảng {dist} mét, ngoài phạm vi cho phép ({radius} mét), không thể chấm công.',
+    'err.PUNCH_COOLDOWN': 'Bạn đã chấm công “{type}” lúc {time}, không thể chấm lại trong {min} phút.',
+    'err.RANGE_ORDER': 'Ngày bắt đầu không được sau ngày kết thúc',
+    'err.RANGE_TOO_LONG': 'Khoảng tra cứu tối đa một năm, vui lòng thu hẹp',
+    'err.PATCH_TYPE': 'Vui lòng chọn bổ sung vào ca hoặc tan ca',
+    'err.PATCH_BAD_DATE': 'Vui lòng nhập đúng ngày và giờ cần bổ sung',
+    'err.PATCH_FUTURE': 'Thời gian bổ sung không được sau thời điểm hiện tại',
+    'err.PATCH_TOO_OLD': 'Chỉ được bổ sung chấm công trong vòng {days} ngày',
+    'err.PATCH_NO_REASON': 'Vui lòng nhập lý do bổ sung',
+    'err.PATCH_DUPLICATE': 'Ngày {date} đã có đơn bổ sung “{type}” ({status}), không thể gửi trùng',
+    'err.PATCH_BAD_DECISION': 'Kết quả duyệt không hợp lệ',
+    'err.PATCH_NEED_COMMENT': 'Vui lòng nhập lý do từ chối',
+    'err.PATCH_NOT_FOUND': 'Không tìm thấy đơn bổ sung này',
+    'err.PATCH_NOT_PENDING': 'Đơn này hiện ở trạng thái “{status}”, không thể thay đổi',
+    'err.PATCH_NOT_APPROVER': 'Bạn không phải người duyệt đơn này',
+    'patch.title': 'Quên chấm công', 'patch.new': '＋ Xin bổ sung',
+    'patch.quota': 'Tháng này đã xin {count}/{limit} lần · bổ sung trong vòng {days} ngày',
+    'patch.approverIs': 'Người duyệt: {name}', 'patch.toHr': 'Người duyệt: phòng Nhân sự',
+    'patch.empty': 'Chưa có đơn bổ sung chấm công', 'patch.loading': 'Đang tải…',
+    'patch.formTitle': 'Đơn bổ sung chấm công', 'patch.type': 'Loại bổ sung', 'patch.date': 'Ngày', 'patch.time': 'Giờ',
+    'patch.reason': 'Lý do', 'patch.reasonPh': 'Ví dụ: điện thoại hết pin, quên chấm công, lỗi định vị',
+    'patch.rule': 'Bổ sung trong vòng {days} ngày, tối đa {limit} lần mỗi tháng',
+    'patch.overWarn': '⚠ Đây sẽ là lần bổ sung thứ {count} trong tháng {ym}, vượt giới hạn {limit} lần/tháng. Vẫn có thể gửi, nhưng quản lý sẽ thấy đánh dấu vượt mức.',
+    'patch.submit': 'Gửi đơn', 'patch.cancel': 'Hủy',
+    'patch.sent': '✓ Đã gửi, chờ {name} duyệt', 'patch.sentHr': '✓ Đã gửi, chờ phòng Nhân sự duyệt',
+    'patch.withdraw': 'Rút lại', 'patch.withdrawConfirm': 'Bạn có chắc muốn rút lại đơn bổ sung này?', 'patch.withdrawn': '✓ Đã rút lại',
+    'patch.applied': 'Gửi lúc {at}', 'patch.comment': 'Ý kiến: {c}', 'patch.void': 'Lý do hủy: {r}',
+    'patch.reasonLine': 'Lý do: {r}', 'patch.who': '{name} ({id}) · {dept}', 'patch.nth': 'Lần thứ {n} trong tháng',
+    'patch.needFields': 'Vui lòng nhập ngày, giờ và lý do', 'patch.future': 'Thời gian bổ sung không được sau thời điểm hiện tại',
+    'signer.self': 'Bản thân rút lại', 'signer.hr': 'Phòng Nhân sự (duyệt thay)',
+    'ps.待審': 'Chờ duyệt', 'ps.核准': 'Đã duyệt', 'ps.駁回': 'Từ chối', 'ps.撤回': 'Đã rút lại', 'ps.作廢': 'Đã hủy',
+    'appr.title': 'Chờ tôi duyệt', 'appr.empty': 'Không có đơn nào chờ duyệt', 'appr.approve': 'Duyệt', 'appr.reject': 'Từ chối',
+    'appr.review': 'Xét duyệt', 'appr.decideTitle': 'Duyệt đơn bổ sung chấm công', 'appr.comment': 'Ý kiến duyệt',
+    'appr.commentPh': 'Duyệt có thể để trống; từ chối vui lòng ghi lý do', 'appr.needComment': 'Vui lòng nhập lý do từ chối',
+    'appr.doneApprove': '✓ Đã duyệt', 'appr.doneReject': '✓ Đã từ chối', 'appr.over': 'Vượt giới hạn {limit} lần/tháng',
+    'appr.applicant': 'Người xin', 'appr.patch': 'Bổ sung', 'appr.reason': 'Lý do', 'appr.applied': 'Thời gian gửi'
+  },
+
+  en: {
+    'app.title': 'Mobile Clock-in',
+    'login.sub': 'Enter your employee ID and PIN', 'login.empId': 'Employee ID', 'login.empIdPh': 'Employee ID: PXXXXXXX',
+    'login.pin': 'PIN', 'login.pinPh': 'Date of birth (A.D.)', 'login.remember': 'Remember me on this phone',
+    'login.btn': 'Sign in', 'login.note': 'Forgot your PIN? Please ask HR to reset it.<br>Your location is recorded each time you clock in or out.',
+    'login.needBoth': 'Please enter your employee ID and PIN', 'login.cannotConnect': 'Unable to connect: {msg}',
+    'main.logout': 'Sign out', 'main.logoutConfirm': 'Sign out now?',
+    'banner.install': 'Add this page to your Home Screen to open it like an app.<br><b>iPhone</b>: Share → Add to Home Screen　<b>Android</b>: ⋮ menu → Install app',
+    'gps.locating': 'Locating…', 'gps.locatingSub': 'Getting your location. The first time may take 5–15 seconds.',
+    'gps.noSupport': 'Location not supported', 'gps.noSupportSub': 'Please open this page in Chrome or Safari.',
+    'gps.noHttps': 'Not an HTTPS address', 'gps.noHttpsSub': 'Browsers only allow location access on https:// pages. Please use the official link provided by HR.',
+    'gps.denied': 'Location permission denied', 'gps.deniedSub': 'Go to Settings → Browser → Location to allow access, or tap the lock icon in the address bar, then reload the page.',
+    'gps.timeout': 'Location timed out', 'gps.timeoutSub': 'Weak signal. Please move outdoors or near a window; it will retry automatically.',
+    'gps.fail': 'Unable to get location', 'gps.failSub': 'Please make sure Location Services is turned on.',
+    'gps.noLoc': 'No clock-in location set', 'gps.noLocSub': 'Please ask HR to set the company coordinates.',
+    'gps.weak': 'Weak location signal', 'gps.weakSub': 'Location accuracy is worse than ±{limit} m. Please move outdoors or near a window and wait for a stable signal.',
+    'gps.inside': 'Within “{name}” range',
+    'gps.outside': 'Outside clock-in range', 'gps.outsideSub': 'Please move closer to “{name}” — you must be within {radius} m to clock in.',
+    'gps.metersAllow': 'm · limit {radius}', 'gps.accuracy': 'Accuracy (m)',
+    'punch.in': 'Clock In', 'punch.out': 'Clock Out', 'punch.inSub': '上班打卡', 'punch.outSub': '下班打卡',
+    'type.上班': 'Clock in', 'type.下班': 'Clock out',
+    'result.超出範圍': 'Out of range', 'result.補卡': 'Punch fix', 'result.人資補登': 'Added by HR',
+    'rmd.title': 'Today’s reminders', 'rmd.read': 'Read', 'rmd.popTitle': 'Overtime reminder',
+    'rmd.popTime': 'Scheduled: {time}', 'rmd.more': '{n} more reminder(s)', 'rmd.ok': 'Got it',
+    'today.title': 'Today’s records', 'today.empty': 'No records yet today', 'unit.m': '{d} m',
+    'hist.title': 'Attendance history', 'hist.from': 'From', 'hist.to': 'To', 'hist.thisMonth': 'This month', 'hist.lastMonth': 'Last month',
+    'hist.7d': '7 days', 'hist.30d': '30 days', 'hist.go': 'Search',
+    'hist.hint': 'Pick a date range, then tap “Search”', 'hist.loading': 'Searching…', 'hist.none': 'No records in this period',
+    'hist.info': '{from} ～ {to} · {n} record(s)', 'hist.fail': 'Search failed: {msg}', 'hist.needDates': 'Please choose a start and end date',
+    'confirm.cancel': 'Cancel', 'confirm.go': 'Confirm',
+    'confirm.dup': '⚠ You already have a <b>{type}</b> record today ({times}).<br>Record another one?',
+    'loading.default': 'Processing…', 'loading.login': 'Signing in…', 'loading.locate': 'Checking location…', 'loading.send': 'Submitting…',
+    'punch.ok': '✓ {type} recorded　{time}　@{loc} ({dist} m)',
+    'note.server': 'Times are recorded by the server; your phone’s clock does not affect them.',
+    'err.noApi': 'API address is not configured. Please contact HR.', 'err.http': 'Connection failed (HTTP {status})', 'err.generic': 'Operation failed',
+    'err.NET_TIMEOUT': 'Connection timed out. The signal may be weak, please try again.', 'err.NET_FAIL': 'Cannot connect. Please check your mobile data or Wi-Fi.',
+    'err.NET_BAD': 'The server is not responding right now. Please try again.', 'err.SYS_BUSY': 'The system is busy. Please wait a few seconds and try again.',
+    'ann.title': 'Announcements', 'ann.new': 'Unread', 'ann.ack': 'I have read this', 'ann.acked': '✓ Read {at}',
+    'ann.acking': 'Sending…', 'ann.ackFail': 'Could not record your confirmation, please try again',
+    'loading.verify': 'Unstable connection, checking whether your punch was recorded…',
+    'punch.okVerified': '✓ Confirmed: {type} recorded ({time})', 'net.offline': '⚠ Unstable connection, data may be out of date',
+    'err.gpsDenied': 'Location permission denied; cannot clock in', 'err.gpsFail': 'Unable to get location. Please move to a spot with better signal.',
+    'err.AUTH_NOT_FOUND': 'Employee ID not found',
+    'err.AUTH_DISABLED': 'This account is disabled. Please contact HR.',
+    'err.AUTH_EXPIRED': 'Your session has expired (your PIN may have been changed). Please sign in again.',
+    'err.AUTH_NO_PIN': 'No PIN has been set for this account. Please contact HR.',
+    'err.AUTH_LOCKED': 'This account is temporarily locked after too many wrong PINs. Try again in {min} minute(s) or contact HR.',
+    'err.AUTH_PIN_WRONG': 'Incorrect PIN ({n} wrong in a row; {max} will lock the account for {min} minutes)',
+    'err.AUTH_PIN_LOCKED': '{n} wrong PINs in a row — the account is locked for {min} minutes. If this wasn’t you, please tell HR.',
+    'err.PUNCH_TYPE': 'Invalid clock type',
+    'err.PUNCH_NO_GPS': 'No location data. Please check location permission.',
+    'err.PUNCH_ACCURACY': 'Location accuracy ±{acc} m exceeds the allowed ±{limit} m. Please move outdoors or near a window.',
+    'err.PUNCH_NO_LOCATION': 'No active clock-in location. Please contact HR.',
+    'err.PUNCH_OUT_OF_RANGE': 'You are about {dist} m from “{name}”, outside the allowed {radius} m. Cannot clock in.',
+    'err.PUNCH_COOLDOWN': 'You already recorded “{type}” at {time}. Please wait {min} minute(s) before trying again.',
+    'err.RANGE_ORDER': 'Start date cannot be after end date',
+    'err.RANGE_TOO_LONG': 'The search range can be at most one year',
+    'err.PATCH_TYPE': 'Please choose clock in or clock out',
+    'err.PATCH_BAD_DATE': 'Please enter a valid date and time',
+    'err.PATCH_FUTURE': 'The time cannot be in the future',
+    'err.PATCH_TOO_OLD': 'You can only fix punches from the last {days} days',
+    'err.PATCH_NO_REASON': 'Please enter a reason',
+    'err.PATCH_DUPLICATE': 'A “{type}” request for {date} already exists ({status})',
+    'err.PATCH_BAD_DECISION': 'Invalid approval decision',
+    'err.PATCH_NEED_COMMENT': 'Please enter a reason for rejecting',
+    'err.PATCH_NOT_FOUND': 'Request not found',
+    'err.PATCH_NOT_PENDING': 'This request is “{status}” and can no longer be changed',
+    'err.PATCH_NOT_APPROVER': 'You are not the approver for this request',
+    'patch.title': 'Missed punch', 'patch.new': '＋ Request fix',
+    'patch.quota': 'This month: {count}/{limit} requests · within {days} days',
+    'patch.approverIs': 'Approver: {name}', 'patch.toHr': 'Approver: HR',
+    'patch.empty': 'No missed-punch requests', 'patch.loading': 'Loading…',
+    'patch.formTitle': 'Missed-punch request', 'patch.type': 'Type', 'patch.date': 'Date', 'patch.time': 'Time',
+    'patch.reason': 'Reason', 'patch.reasonPh': 'e.g. phone battery died, forgot to clock in, GPS failed',
+    'patch.rule': 'Within {days} days · up to {limit} per month',
+    'patch.overWarn': '⚠ This will be request #{count} for {ym}, over the monthly limit of {limit}. You can still submit, but your approver will see it flagged.',
+    'patch.submit': 'Submit', 'patch.cancel': 'Cancel',
+    'patch.sent': '✓ Submitted — waiting for {name}', 'patch.sentHr': '✓ Submitted — waiting for HR',
+    'patch.withdraw': 'Withdraw', 'patch.withdrawConfirm': 'Withdraw this request?', 'patch.withdrawn': '✓ Withdrawn',
+    'patch.applied': 'Submitted {at}', 'patch.comment': 'Comment: {c}', 'patch.void': 'Void reason: {r}',
+    'patch.reasonLine': 'Reason: {r}', 'patch.who': '{name} ({id}) · {dept}', 'patch.nth': '#{n} this month',
+    'patch.needFields': 'Please fill in date, time and reason', 'patch.future': 'The time cannot be in the future',
+    'signer.self': 'Withdrawn by applicant', 'signer.hr': 'HR (on behalf)',
+    'ps.待審': 'Pending', 'ps.核准': 'Approved', 'ps.駁回': 'Rejected', 'ps.撤回': 'Withdrawn', 'ps.作廢': 'Voided',
+    'appr.title': 'Awaiting my approval', 'appr.empty': 'Nothing to approve', 'appr.approve': 'Approve', 'appr.reject': 'Reject',
+    'appr.review': 'Review', 'appr.decideTitle': 'Review missed-punch request', 'appr.comment': 'Comment',
+    'appr.commentPh': 'Optional to approve; required to reject', 'appr.needComment': 'Please enter a reason for rejecting',
+    'appr.doneApprove': '✓ Approved', 'appr.doneReject': '✓ Rejected', 'appr.over': 'Over monthly limit ({limit})',
+    'appr.applicant': 'Applicant', 'appr.patch': 'Fix', 'appr.reason': 'Reason', 'appr.applied': 'Submitted'
+  }
+};
+
+const LANG_HTML = { zh: 'zh-Hant', vi: 'vi', en: 'en' };
+const WD_SHORT = { zh: ['日', '一', '二', '三', '四', '五', '六'], vi: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
+                   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+const WD_LONG_VI = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const STATUS_CLASS = { '待審': 's-pending', '核准': 's-approved', '駁回': 's-rejected', '撤回': 's-withdrawn', '作廢': 's-voided' };
+
+/* ─── 狀態 ─── */
+const LS = 'gpsclock.auth', LS_DEV = 'gpsclock.device', LS_BANNER = 'gpsclock.banner', LS_LANG = 'gpsclock.lang';
+let lang = detectLang();
+let auth = null;          // {empId, token, name, dept}
+let cfg = null;           // 伺服器設定 + 地點清單
+let pos = null;           // 最近一次定位 {lat,lng,acc}
+let near = null;          // 最近的打卡地點 {name,dist,radius}
+let lastGps = null;       // 最後一次定位狀態，切換語言時用來重畫
+let watchId = null;
+let busy = false;
+let todayRows = [];       // 今日已打卡紀錄，用來提醒重複打卡
+let pendingType = null;   // 等待確認的打卡類型
+let cdTimer = null;       // 確認鈕的倒數計時
+let announcements = [];   // 目前有效的公告
+let reminders = [];       // 今日超時提醒名單
+let firedIds = {};        // 這次開啟已經跳過的提醒，避免重複彈窗
+let rmdQueue = [];        // 同時到期時排隊顯示
+let rmdShowing = null;
+let histResult = null;    // 最後一次查詢結果，切換語言時重畫
+let approval = { isApprover: false, pending: 0 };
+let patchInfo = null;     // patchMine 回傳
+let pendingRows = [];     // 待我簽核
+let decideTarget = null;
+let pendingLimit = 0;     // 待簽清單的每月上限（標紅用）
+let pfType = '上班';
+
+const $ = id => document.getElementById(id);
+const P2 = v => String(v).padStart(2, '0');
+
+/* ─── 多國語言 ─── */
+function detectLang() {
+  try { const s = localStorage.getItem(LS_LANG); if (s && I18N[s]) return s; } catch (e) {}
+  const list = (navigator.languages || [navigator.language || '']).map(x => String(x).toLowerCase());
+  for (const l of list) {
+    if (l.startsWith('vi')) return 'vi';
+    if (l.startsWith('zh')) return 'zh';
+    if (l.startsWith('en')) return 'en';
+  }
+  return 'zh';
+}
+
+function hasKey(key) { return I18N[lang][key] !== undefined || I18N.zh[key] !== undefined; }
+
+/** t('gps.inside', {name:'公司'})；找不到時退回中文，再找不到回傳 fallback 或鍵名 */
+function t(key, params, fallback) {
+  let s = I18N[lang][key];
+  if (s === undefined) s = I18N.zh[key];
+  if (s === undefined) return fallback !== undefined ? fallback : key;
+  return s.replace(/\{(\w+)\}/g, (m, k) => (params && params[k] !== undefined) ? params[k] : m);
+}
+
+function applyI18n() {
+  document.documentElement.lang = LANG_HTML[lang];
+  document.title = t('app.title');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('.langseg button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+}
+
+function setLang(l) {
+  if (!I18N[l] || l === lang) return;
+  lang = l;
+  try { localStorage.setItem(LS_LANG, l); } catch (e) {}
+  applyI18n();
+  rerenderAll();
+}
+
+/** 切換語言後，把動態產生的內容全部重畫一次 */
+function rerenderAll() {
+  tick();
+  if (pos && cfg) render();
+  else if (lastGps) gpsState.apply(null, lastGps);
+  drawToday(todayRows);
+  drawReminders();
+  drawAnnouncements();
+  if (histResult) drawHistory(histResult);
+  else $('histList').innerHTML = '<div class="empty">' + esc(t('hist.hint')) + '</div>';
+  if (auth) { drawPatches(); drawPending(); }
+  if (rmdShowing) paintReminder(rmdShowing);
+  if (pendingType) paintConfirm(pendingType);
+  if (decideTarget) paintDecide(decideTarget);
+  if (!$('patchSheet').classList.contains('hidden')) paintPatchForm();
+}
+
+const typeText = v => t('type.' + v, null, v);
+const statusText = v => t('ps.' + v, null, v);
+function signerText(v) {
+  if (v === '本人撤回') return t('signer.self');
+  if (v === '人資（戰情室代簽）') return t('signer.hr');
+  return v;
+}
+
+/** 伺服器錯誤：有代碼就翻成目前語言，沒有就用伺服器給的中文 */
+function errText(e) {
+  if (e && e.code && hasKey('err.' + e.code)) {
+    const p = Object.assign({}, e.params || {});
+    if (p.type) p.type = typeText(p.type);
+    if (p.status) p.status = statusText(p.status);
+    return t('err.' + e.code, p);
+  }
+  return e && e.message ? e.message : t('err.generic');
+}
+function isAuthErr(e) {
+  return !!e && (['AUTH_EXPIRED', 'AUTH_DISABLED', 'AUTH_NOT_FOUND'].indexOf(e.code) >= 0 ||
+                 (!e.code && /重新登入|停用|查無/.test(e.message || '')));
+}
+
+/** 日期顯示：mm/dd 加星期，依語言調整順序 */
+function dayLabel(mm, dd, wi) {
+  if (lang === 'vi') return dd + '/' + mm + ' (' + WD_SHORT.vi[wi] + ')';
+  if (lang === 'en') return WD_SHORT.en[wi] + ' ' + mm + '/' + dd;
+  return mm + '/' + dd + '（' + WD_SHORT.zh[wi] + '）';
+}
+function ymdLabel(s) {           // 'yyyy/MM/dd'
+  const m = String(s || '').match(/^(\d{4})\/(\d{2})\/(\d{2})/);
+  if (!m) return s || '';
+  return dayLabel(m[2], m[3], new Date(+m[1], +m[2] - 1, +m[3]).getDay());
+}
+function longDate(n) {
+  const wi = n.getDay();
+  if (lang === 'vi') return WD_LONG_VI[wi] + ', ' + P2(n.getDate()) + '/' + P2(n.getMonth() + 1) + '/' + n.getFullYear();
+  if (lang === 'en') return WD_SHORT.en[wi] + ', ' + n.getDate() + ' ' + MON_EN[n.getMonth()] + ' ' + n.getFullYear();
+  return n.getFullYear() + ' 年 ' + (n.getMonth() + 1) + ' 月 ' + n.getDate() + ' 日　星期' + WD_SHORT.zh[wi];
+}
+
+/* ─── 與後端溝通 ───
+   用 text/plain 送出，避開 CORS preflight（Apps Script 不支援 OPTIONS）
+   Google Apps Script 回應時間落差很大（實測 2～16 秒），所以：
+   ・每個請求都有逾時，不會無限轉圈
+   ・「讀取」類請求遇到斷線、逾時、系統忙碌會自動重試；打卡、送單這類「寫入」絕不自動重送，避免重複 */
+const RETRY_ACTIONS = ['today', 'history', 'patchMine', 'patchPending', 'config', 'ackReminder'];
+
+function netErr(code, params) {
+  const e = new Error(t('err.' + code, params));
+  e.code = code; e.params = params || {}; e.net = true;
+  return e;
+}
+
+async function apiOnce(action, data, ms) {
+  return OriginalBridge.employee(action, data, ms, $('remember').checked);
+}
+
+/** opt: {timeout 毫秒, retry 次數}；沒指定時讀取類重試 2 次、寫入類不重試 */
+async function api(action, data, opt) {
+  opt = opt || {};
+  const retry = opt.retry != null ? opt.retry : (RETRY_ACTIONS.indexOf(action) >= 0 ? 2 : 0);
+  for (let i = 0; ; i++) {
+    try {
+      return await apiOnce(action, data, opt.timeout || 30000);
+    } catch (e) {
+      if (!e.net || i >= retry) throw e;
+      await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+    }
+  }
+}
+const authBody = extra => Object.assign({ empId: auth.empId, token: auth.token }, extra || {});
+
+/* ─── 小工具 ─── */
+function toast(msg, kind) {
+  const el = $('toast');
+  el.textContent = msg; el.className = 'show ' + (kind || 'ok');
+  clearTimeout(toast._h);
+  toast._h = setTimeout(() => { el.className = ''; }, kind === 'bad' ? 6000 : 3800);
+}
+function loading(on, msg) {
+  $('loaderMsg').textContent = msg || t('loading.default');
+  $('loader').classList.toggle('hidden', !on);
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function deviceId() {
+  let d = localStorage.getItem(LS_DEV);
+  if (!d) {
+    d = (self.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())).slice(0, 8);
+    localStorage.setItem(LS_DEV, d);
+  }
+  const ua = navigator.userAgent;
+  const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : 'Other';
+  return d + '/' + os;
+}
+function haversine(a, b, c, d) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (c - a) * r, dLng = (d - b) * r;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+}
+function ymd(d) { return d.getFullYear() + '-' + P2(d.getMonth() + 1) + '-' + P2(d.getDate()); }
+function openOvl(id) { const b = $(id); b.classList.remove('hidden'); void b.offsetWidth; b.classList.add('on'); }
+function closeOvl(id) { const b = $(id); b.classList.remove('on'); setTimeout(() => b.classList.add('hidden'), 280); }
+
+/* ─── 時鐘 ─── */
+function tick() {
+  const n = new Date();
+  $('clockT').innerHTML = P2(n.getHours()) + ':' + P2(n.getMinutes()) + '<small>:' + P2(n.getSeconds()) + '</small>';
+  $('clockD').textContent = longDate(n);
+}
+
+/* ─── 定位 ─── */
+function startWatch() {
+  gpsState('', 'gps.locating', null, 'gps.locatingSub', null);
+  if (!navigator.geolocation) return gpsState('bad', 'gps.noSupport', null, 'gps.noSupportSub', null);
+  if (!window.isSecureContext) return gpsState('bad', 'gps.noHttps', null, 'gps.noHttpsSub', null);
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(
+    p => { pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; render(); },
+    err => gpsError(err),
+    { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }
+  );
+}
+function gpsError(err) {
+  pos = null;
+  if (err.code === 1) gpsState('bad', 'gps.denied', null, 'gps.deniedSub', null);
+  else if (err.code === 3) gpsState('warn', 'gps.timeout', null, 'gps.timeoutSub', null);
+  else gpsState('bad', 'gps.fail', null, 'gps.failSub', null);
+  refreshButtons();
+}
+
+/**
+ * 定位卡片。標題與說明都用字典鍵名傳入，切換語言時才能重畫。
+ * metrics: {dist, radius, acc} 有給才顯示「距離／定位誤差」兩格數字
+ */
+function gpsState(kind, titleKey, titleParams, subKey, subParams, pct, metrics) {
+  lastGps = [kind, titleKey, titleParams, subKey, subParams, pct, metrics];
+  const c = $('gpsCard');
+  c.className = 'card ' + kind;          // 一定要保留 card，否則卡片會失去白底與圓角
+  $('gpsTitle').textContent = t(titleKey, titleParams);
+
+  const m = $('gpsMetrics');
+  if (metrics) {
+    m.innerHTML =
+      '<div class="m-dist"><b>' + metrics.dist + '</b><span>' + esc(t('gps.metersAllow', { radius: metrics.radius })) + '</span></div>' +
+      '<div class="m-acc"><b>±' + metrics.acc + '</b><span>' + esc(t('gps.accuracy')) + '</span></div>';
+    m.classList.remove('hidden');
+  } else {
+    m.classList.add('hidden');
+  }
+  const sub = subKey ? t(subKey, subParams) : '';
+  $('gpsSub').textContent = sub;
+  $('gpsSub').classList.toggle('hidden', !sub);
+  $('gpsBar').style.width = (pct == null ? 0 : Math.max(3, Math.min(100, pct))) + '%';
+}
+
+/** 依目前定位計算最近地點並更新畫面 */
+function render() {
+  if (!pos || !cfg) return;
+  if (!cfg.locations.length) {
+    near = null;
+    gpsState('bad', 'gps.noLoc', null, 'gps.noLocSub', null);
+    return refreshButtons();
+  }
+  near = cfg.locations.reduce((best, L) => {
+    const d = haversine(pos.lat, pos.lng, L.lat, L.lng);
+    return (!best || d < best.dist) ? { name: L.name, radius: L.radius, dist: d } : best;
+  }, null);
+
+  const limit = near.radius + (cfg.tolerance || 0);
+  const inside = near.dist <= limit;
+  const dist = Math.round(near.dist);
+  const metrics = { dist: dist, radius: near.radius, acc: Math.round(pos.acc) };
+
+  if (pos.acc > cfg.accuracyLimit) {
+    gpsState('warn', 'gps.weak', null, 'gps.weakSub', { limit: cfg.accuracyLimit }, 100, metrics);
+  } else if (inside) {
+    gpsState('ok', 'gps.inside', { name: near.name }, '', null, (1 - dist / limit) * 100, metrics);
+  } else {
+    gpsState('bad', 'gps.outside', null, 'gps.outsideSub', { name: near.name, radius: near.radius }, 100, metrics);
+  }
+  refreshButtons();
+}
+
+function refreshButtons() {
+  const limit = near ? near.radius + (cfg.tolerance || 0) : 0;
+  const can = !busy && !!pos && !!near && pos.acc <= cfg.accuracyLimit &&
+              (near.dist <= limit || cfg.allowOutside);
+  $('btnIn').disabled = !can;
+  $('btnOut').disabled = !can;
+}
+
+/** 打卡當下重新抓一次「新鮮」座標，不吃快取 */
+function freshPosition() {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(
+      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+      err => reject(new Error(err.code === 1 ? t('err.gpsDenied') : t('err.gpsFail'))),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
+  });
+}
+
+/* ═══════════ 公告 ═══════════
+   內容由後端一次帶回中／越／英三種，切換語言不必重抓。
+   需要已讀的公告按「我已閱讀」後，人資在戰情室看得到誰讀了。 */
+
+/** 依目前語言取出公告文字；舊版後端若回字串就直接用 */
+function annText(v) {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  return v[lang] || v.zh || '';
+}
+
+function setAnnouncements(list) {
+  announcements = Array.isArray(list) ? list : [];
+  drawAnnouncements();
+}
+
+function drawAnnouncements() {
+  const box = $('annCard');
+  if (!announcements.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+
+  const unread = announcements.filter(a => a.needAck && !a.acked).length;
+  $('annCnt').textContent = unread;
+  $('annCnt').classList.toggle('hidden', !unread);
+
+  $('annList').innerHTML = announcements.map((a, i) =>
+    '<div class="ann">' +
+      '<div class="at">' +
+        (a.needAck && !a.acked ? '<span class="new">' + esc(t('ann.new')) + '</span>' : '') +
+        '<b>' + esc(annText(a.title)) + '</b>' +
+        (a.date ? '<span class="dt">' + esc(a.date) + '</span>' : '') +
+      '</div>' +
+      '<div class="ab">' + esc(annText(a.body)) + '</div>' +
+      (a.needAck
+        ? '<div class="aack">' + (a.acked
+            ? '<span class="done">' + esc(t('ann.acked', { at: a.ackAt || '' })) + '</span>'
+            : '<button data-ann="' + i + '">' + esc(t('ann.ack')) + '</button>') + '</div>'
+        : '') +
+    '</div>').join('');
+
+  $('annList').querySelectorAll('[data-ann]').forEach(b => {
+    b.onclick = () => ackAnnouncement(Number(b.dataset.ann), b);
+  });
+}
+
+async function ackAnnouncement(i, btn) {
+  const a = announcements[i];
+  if (!a || a.acked) return;
+  btn.disabled = true;
+  btn.textContent = t('ann.acking');
+  try {
+    await api('ackAnnounce', authBody({ id: a.id, lang: lang, device: deviceId() }));
+    const n = new Date();
+    a.acked = true;
+    a.ackAt = P2(n.getMonth() + 1) + '/' + P2(n.getDate()) + ' ' + P2(n.getHours()) + ':' + P2(n.getMinutes());
+    drawAnnouncements();
+  } catch (e) {
+    if (isAuthErr(e)) return logout();
+    toast('✕ ' + t('ann.ackFail'), 'bad');
+    btn.disabled = false;
+    btn.textContent = t('ann.ack');
+  }
+}
+
+/* ═══════════ 超時提醒 ═══════════
+   用 20 秒輪詢比對時間，而不是 setTimeout —— 手機休眠後 setTimeout 會失準，
+   輪詢則能在螢幕一亮就補上到期的提醒。 */
+
+/** 提醒內容：新版後端給 {zh,vi,en}，舊版給中文字串 */
+function rmsg(r) {
+  if (!r || r.msg == null) return '';
+  if (typeof r.msg === 'string') return r.msg;
+  return r.msg[lang] || r.msg.zh || '';
+}
+
+function setReminders(list) {
+  reminders = Array.isArray(list) ? list : [];
+  drawReminders();
+  checkReminders();
+}
+
+function drawReminders() {
+  const box = $('rmdCard');
+  if (!reminders.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  $('rmdList').innerHTML = reminders.map(r =>
+    '<div class="rmd' + (r.acked ? ' done' : '') + '">' +
+    '<span class="t">' + esc(r.time) + '</span>' +
+    '<span class="m">' + esc(rmsg(r)) + '</span>' +
+    (r.acked ? '<span class="ok">' + esc(t('rmd.read')) + '</span>' : '') + '</div>').join('');
+}
+
+/** 目前時間（HH:mm）已經到或超過的、還沒讀過也還沒跳過的，就排進佇列 */
+function checkReminders() {
+  const n = new Date();
+  const now = P2(n.getHours()) + ':' + P2(n.getMinutes());
+  reminders.forEach(r => {
+    if (r.acked || firedIds[r.id]) return;
+    if (r.time > now) return;
+    firedIds[r.id] = 1;
+    rmdQueue.push(r);
+  });
+  if (!rmdShowing) showNextReminder();
+}
+
+function paintReminder(r) {
+  $('rTime').textContent = t('rmd.popTime', { time: r.time });
+  $('rMsg').textContent = rmsg(r);
+  $('rCnt').textContent = t('rmd.more', { n: rmdQueue.length });
+  $('rCnt').classList.toggle('hidden', rmdQueue.length === 0);
+}
+
+function showNextReminder() {
+  if (rmdShowing || !rmdQueue.length) return;
+  const r = rmdQueue.shift();
+  rmdShowing = r;
+  paintReminder(r);
+
+  const box = $('remind');
+  box.classList.remove('hidden');
+  void box.offsetWidth;
+  box.classList.add('on');
+
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]);
+  beep();
+}
+
+async function ackReminder() {
+  const r = rmdShowing;
+  const box = $('remind');
+  box.classList.remove('on');
+  setTimeout(() => box.classList.add('hidden'), 280);
+  rmdShowing = null;
+
+  if (r) {
+    const hit = reminders.find(x => x.id === r.id);
+    if (hit) hit.acked = true;
+    drawReminders();
+    try { await api('ackReminder', authBody({ id: r.id })); }
+    catch (e) { /* 記錄已讀失敗不影響員工，下次開啟會再提醒一次 */ }
+  }
+  setTimeout(showNextReminder, 350);
+}
+
+/** 用 WebAudio 發出提示音，不需要外部音檔 */
+function beep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [0, 0.32, 0.64].forEach(s => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + s);
+      g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + s + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + s + 0.22);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + s); o.stop(ctx.currentTime + s + 0.24);
+    });
+    setTimeout(() => ctx.close(), 1500);
+  } catch (e) { /* 靜音模式或未授權播放，就只靠震動與畫面 */ }
+}
+
+/* ─── 打卡確認面板 ─── */
+function askPunch(type) {
+  if (busy || !pos || !near) return;
+  pendingType = type;
+
+  const isIn = type === '上班';
+  $('cType').className = 'ctype ' + (isIn ? 'in' : 'out');
+  $('cGo').className = 'go ' + (isIn ? 'in' : 'out');
+
+  // 三國語言提醒（不隨介面語言變動，永遠三語並列）
+  const showNotice = (NOTICE.zh || NOTICE.vi || NOTICE.en) &&
+                     (NOTICE.showOn === 'both' || NOTICE.showOn === type);
+  $('cNotice').classList.toggle('hidden', !showNotice);
+  if (showNotice) {
+    $('cNoticeZh').textContent = NOTICE.zh ? '⚠ ' + NOTICE.zh : '';
+    $('cNoticeVi').textContent = NOTICE.vi || '';
+    $('cNoticeEn').textContent = NOTICE.en || '';
+  }
+  paintConfirm(type);
+
+  // 有提醒要看時，確認鈕先鎖住倒數幾秒，逼使用者真的把提醒讀完
+  startCountdown(showNotice ? (Number(NOTICE.countdown) || 0) : 0);
+
+  const box = $('confirm');
+  box.classList.remove('hidden');
+  void box.offsetWidth;            // 強制重繪，確保滑入動畫一定會播（rAF 在背景分頁可能不觸發）
+  box.classList.add('on');
+}
+
+/** 確認面板裡會隨語言變動的部分 */
+function paintConfirm(type) {
+  $('cType').textContent = t(type === '上班' ? 'punch.in' : 'punch.out');
+  const same = todayRows.filter(r => r.type === type);
+  const warn = $('cWarn');
+  if (same.length) {
+    warn.innerHTML = t('confirm.dup', { type: esc(typeText(type)), times: esc(same.map(r => r.time).join('、')) });
+    warn.classList.remove('hidden');
+  } else {
+    warn.classList.add('hidden');
+  }
+  if (!cdTimer) $('cGo').textContent = t('confirm.go');
+}
+
+/** sec > 0 時，確認鈕在倒數結束前不能按，鈕面顯示三語「請詳閱提醒」與剩餘秒數 */
+function startCountdown(sec) {
+  const go = $('cGo'), acts = go.parentElement;
+  clearInterval(cdTimer); cdTimer = null;
+
+  const done = () => {
+    clearInterval(cdTimer); cdTimer = null;
+    go.disabled = false;
+    go.textContent = t('confirm.go');
+    acts.classList.remove('waiting');
+  };
+  if (!sec || sec < 1) return done();
+
+  let left = Math.round(sec);
+  const paint = () => {
+    go.innerHTML =
+      (NOTICE.waitZh ? '<span class="bzh">' + esc(NOTICE.waitZh) + '</span>' : '') +
+      (NOTICE.waitVi ? '<span class="bvi">' + esc(NOTICE.waitVi) + '</span>' : '') +
+      (NOTICE.waitEn ? '<span class="ben">' + esc(NOTICE.waitEn) + '</span>' : '') +
+      '<span class="bcd">' + left + '</span>';
+  };
+  go.disabled = true;
+  acts.classList.add('waiting');
+  paint();
+  cdTimer = setInterval(() => {
+    left--;
+    if (left > 0) return paint();
+    done();
+  }, 1000);
+}
+
+function closeConfirm() {
+  clearInterval(cdTimer); cdTimer = null;
+  pendingType = null;
+  $('confirm').classList.remove('on');
+  setTimeout(() => $('confirm').classList.add('hidden'), 280);
+}
+
+/* ─── 打卡 ─── */
+async function punch(type) {
+  if (busy) return;
+  const before = todayRows.filter(r => r.type === type).length;
+  busy = true; refreshButtons(); loading(true, t('loading.locate'));
+  try {
+    const fresh = await freshPosition();
+    pos = fresh; render();
+    loading(true, t('loading.send'));
+    const r = await api('punch', authBody({ type: type, lat: fresh.lat, lng: fresh.lng, acc: fresh.acc, device: deviceId() }),
+                        { timeout: 40000 });
+    drawToday(r.today);
+    toast(t('punch.ok', { type: typeText(type), time: r.time, loc: r.location, dist: r.distance }),
+          r.result === '正常' ? 'ok' : 'warn');
+    if (navigator.vibrate) navigator.vibrate(60);
+  } catch (e) {
+    // 斷線或逾時時，打卡可能其實已經寫進去了：先回頭確認，不要讓員工以為失敗又重打
+    if (e.net && await verifyPunch(type, before)) return;
+    toast('✕ ' + errText(e), 'bad');
+    if (isAuthErr(e)) logout();
+  } finally {
+    busy = false; loading(false); refreshButtons();
+  }
+}
+
+/** 打卡請求失敗後，查今日紀錄看這一筆是否已寫入 */
+async function verifyPunch(type, before) {
+  loading(true, t('loading.verify'));
+  try {
+    const r = await api('today', authBody(), { retry: 3, timeout: 25000 });
+    drawToday(r.today);
+    const same = (r.today || []).filter(x => x.type === type);
+    if (same.length > before) {
+      toast(t('punch.okVerified', { type: typeText(type), time: same[same.length - 1].time }), 'ok');
+      if (navigator.vibrate) navigator.vibrate(60);
+      return true;
+    }
+  } catch (e) { /* 還是連不上，就照原本的錯誤訊息提示 */ }
+  return false;
+}
+
+/** 紀錄右側說明：地點距離、異常或補卡標籤 */
+function recMeta(x) {
+  if (x.result === '補卡' || x.result === '人資補登') return '<span class="tag patch">' + esc(t('result.' + x.result)) + '</span>';
+  return esc(x.loc) + '　' + esc(t('unit.m', { d: x.dist })) +
+    (x.result !== '正常' ? '<br>⚠ ' + esc(t('result.' + x.result, null, x.result)) : '');
+}
+
+function drawToday(rows) {
+  todayRows = rows || [];
+  const box = $('todayList');
+  if (!todayRows.length) { box.innerHTML = '<div class="empty">' + esc(t('today.empty')) + '</div>'; return; }
+  box.innerHTML = todayRows.map(r =>
+    '<div class="rec"><span class="tag ' + (r.type === '上班' ? 'in' : 'out') + '">' + esc(typeText(r.type)) + '</span>' +
+    '<span class="tm">' + esc(r.time) + '</span><span class="mt">' + recMeta(r) + '</span></div>').join('');
+}
+
+/* ─── 查詢紀錄 ─── */
+
+/** 快捷區間 */
+function setQRange(q) {
+  const n = new Date();
+  let f, to = n;
+  if (q === 'lastMonth') {
+    f = new Date(n.getFullYear(), n.getMonth() - 1, 1);
+    to = new Date(n.getFullYear(), n.getMonth(), 0);
+  } else if (q === '7d') { f = new Date(n); f.setDate(n.getDate() - 6); }
+  else if (q === '30d') { f = new Date(n); f.setDate(n.getDate() - 29); }
+  else { q = 'thisMonth'; f = new Date(n.getFullYear(), n.getMonth(), 1); }
+  $('qFrom').value = ymd(f);
+  $('qTo').value = ymd(to);
+  $('qTo').max = ymd(n);
+  $('qFrom').max = ymd(n);
+  document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', b.dataset.q === q));
+}
+
+async function loadHistory() {
+  const from = $('qFrom').value, to = $('qTo').value;
+  if (!from || !to) return toast(t('hist.needDates'), 'bad');
+  if (from > to) return toast(t('err.RANGE_ORDER'), 'bad');
+
+  $('histBtn').disabled = true;
+  $('histInfo').classList.add('hidden');
+  $('histList').innerHTML = '<div class="empty">' + esc(t('hist.loading')) + '</div>';
+  try {
+    histResult = await api('history', authBody({ from: from, to: to }));
+    drawHistory(histResult);
+  } catch (e) {
+    histResult = null;
+    if (isAuthErr(e)) return logout();
+    $('histList').innerHTML = '<div class="empty">' + esc(t('hist.fail', { msg: errText(e) })) + '</div>';
+  } finally {
+    $('histBtn').disabled = false;
+  }
+}
+
+function drawHistory(r) {
+  if (!r.count) {
+    $('histList').innerHTML = '<div class="empty">' + esc(t('hist.none')) + '</div>';
+  } else {
+    let html = '', lastDate = '';
+    r.rows.forEach(x => {
+      if (x.date !== lastDate) {
+        lastDate = x.date;
+        const md = String(x.date).split('/');
+        html += '<div class="dsep">' + esc(dayLabel(md[0], md[1], '日一二三四五六'.indexOf(x.wd))) + '</div>';
+      }
+      html += '<div class="rec"><span class="tag ' + (x.type === '上班' ? 'in' : 'out') + '">' +
+        esc(typeText(x.type)) + '</span><span class="tm">' + esc(x.time) + '</span>' +
+        '<span class="mt">' + recMeta(x) + '</span></div>';
+    });
+    $('histList').innerHTML = html;
+  }
+  $('histInfo').textContent = t('hist.info', { from: r.from, to: r.to, n: r.count });
+  $('histInfo').classList.remove('hidden');
+}
+
+/* ═══════════ 忘刷卡補卡 ═══════════ */
+
+async function loadPatches() {
+  if (!auth) return;
+  try {
+    patchInfo = await api('patchMine', authBody());
+  } catch (e) {
+    if (isAuthErr(e)) return logout();
+    patchInfo = null;
+    $('patchList').innerHTML = '<div class="empty">' + esc(errText(e)) + '</div>';
+    return;
+  }
+  drawPatches();
+}
+
+/** 一張補卡單的 HTML；forAppr＝主管簽核清單用 */
+function patchItemHtml(x, forAppr) {
+  const md = x.date;
+  const lines = [];
+  if (forAppr) lines.push(esc(t('patch.who', { name: x.name, id: x.empId, dept: x.dept })));
+  lines.push(esc(t('patch.reasonLine', { r: x.reason })));
+  lines.push(esc(t('patch.applied', { at: x.appliedAt })) + (x.count > 0 ? '　・　' + esc(t('patch.nth', { n: x.count })) : ''));
+  if (x.signer && x.status !== '待審') lines.push(esc(signerText(x.signer)) + '　' + esc(x.signedAt));
+  if (x.comment) lines.push(esc(t('patch.comment', { c: x.comment })));
+  if (x.status === '作廢' && x.voidReason) lines.push(esc(t('patch.void', { r: x.voidReason })));
+
+  let btn = '';
+  if (forAppr) btn = '<button class="mini go" data-dc="' + esc(x.id) + '">' + esc(t('appr.review')) + '</button>';
+  else if (x.status === '待審') btn = '<button class="mini" data-wd="' + esc(x.id) + '">' + esc(t('patch.withdraw')) + '</button>';
+
+  return '<div class="pitem' + (x.status === '作廢' ? ' voided' : '') + '">' +
+    '<div class="prow">' +
+      '<span class="ps ' + (STATUS_CLASS[x.status] || 's-pending') + '">' + esc(statusText(x.status)) + '</span>' +
+      '<span class="tag ' + (x.type === '上班' ? 'in' : 'out') + '">' + esc(typeText(x.type)) + '</span>' +
+      '<span class="pd">' + esc(ymdLabel(md)) + ' ' + esc(x.time) + '</span>' +
+      (x.overLimit ? '<span class="over">⚠ ' + esc(t('appr.over', { limit: (forAppr ? pendingLimit : patchInfo && patchInfo.limit) || '' })) + '</span>' : '') +
+      btn +
+    '</div>' +
+    '<div class="pmeta">' + lines.join('<br>') + '</div></div>';
+}
+
+function drawPatches() {
+  if (!auth) return;
+  if (!patchInfo) {
+    $('patchQuota').textContent = '';
+    $('patchList').innerHTML = '<div class="empty">' + esc(t('patch.loading')) + '</div>';
+    return;
+  }
+  const n = new Date();
+  const ym = n.getFullYear() + '/' + P2(n.getMonth() + 1);
+  $('patchQuota').innerHTML =
+    esc(t('patch.quota', { count: patchInfo.counts[ym] || 0, limit: patchInfo.limit, days: patchInfo.days })) + '<br>' +
+    esc(patchInfo.toHr ? t('patch.toHr') : t('patch.approverIs', { name: patchInfo.approver }));
+  $('patchList').innerHTML = patchInfo.rows.length
+    ? patchInfo.rows.map(x => patchItemHtml(x, false)).join('')
+    : '<div class="empty">' + esc(t('patch.empty')) + '</div>';
+  $('patchList').querySelectorAll('[data-wd]').forEach(b => { b.onclick = () => withdrawPatch(b.dataset.wd); });
+}
+
+function openPatchForm() {
+  if (!patchInfo) { loadPatches(); return; }
+  const n = new Date();
+  const minD = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  minD.setDate(minD.getDate() - patchInfo.days);
+  $('pfDate').min = ymd(minD);
+  $('pfDate').max = ymd(n);
+  $('pfDate').value = ymd(n);
+  $('pfTime').value = '';
+  $('pfReason').value = '';
+  pfType = '上班';
+  paintPatchForm();
+  openOvl('patchSheet');
+}
+
+function paintPatchForm() {
+  document.querySelectorAll('[data-pt]').forEach(b => b.classList.toggle('on', b.dataset.pt === pfType));
+  if (patchInfo) $('pfRule').textContent = t('patch.rule', { days: patchInfo.days, limit: patchInfo.limit });
+  updateOverWarn();
+}
+
+/** 選到的日期所屬月份若已達上限，提醒會被標紅 */
+function updateOverWarn() {
+  const d = $('pfDate').value, box = $('pfOver');
+  if (!d || !patchInfo) { box.classList.add('hidden'); return; }
+  const ym = d.slice(0, 7).replace('-', '/');
+  const next = (patchInfo.counts[ym] || 0) + 1;
+  if (next > patchInfo.limit) {
+    box.textContent = t('patch.overWarn', { ym: ym, count: next, limit: patchInfo.limit });
+    box.classList.remove('hidden');
+  } else {
+    box.classList.add('hidden');
+  }
+}
+
+async function submitPatch() {
+  const date = $('pfDate').value, time = $('pfTime').value, reason = $('pfReason').value.trim();
+  if (!date || !time || reason.length < 2) return toast(t('patch.needFields'), 'bad');
+  if (new Date(date + 'T' + time + ':00') > new Date()) return toast(t('patch.future'), 'bad');
+
+  $('pfSend').disabled = true;
+  try {
+    const r = await api('patchSubmit', authBody({ date: date, time: time, type: pfType, reason: reason }));
+    closeOvl('patchSheet');
+    toast(r.toHr ? t('patch.sentHr') : t('patch.sent', { name: r.approver }), r.overLimit ? 'warn' : 'ok');
+    loadPatches();
+  } catch (e) {
+    if (isAuthErr(e)) { closeOvl('patchSheet'); return logout(); }
+    toast('✕ ' + errText(e), 'bad');
+  } finally {
+    $('pfSend').disabled = false;
+  }
+}
+
+async function withdrawPatch(id) {
+  if (!confirm(t('patch.withdrawConfirm'))) return;
+  try {
+    await api('patchWithdraw', authBody({ id: id }));
+    toast(t('patch.withdrawn'));
+    loadPatches();
+  } catch (e) {
+    if (isAuthErr(e)) return logout();
+    toast('✕ ' + errText(e), 'bad');
+    loadPatches();
+  }
+}
+
+/* ─── 主管簽核 ─── */
+
+async function loadPending() {
+  if (!auth || !approval.isApprover) {
+    pendingRows = [];
+    $('apprCard').classList.add('hidden');
+    return;
+  }
+  $('apprCard').classList.remove('hidden');
+  try {
+    const r = await api('patchPending', authBody());
+    pendingRows = r.rows || [];
+    approval.pending = pendingRows.length;
+    pendingLimit = r.limit || 0;
+  } catch (e) {
+    if (isAuthErr(e)) return logout();
+    $('apprList').innerHTML = '<div class="empty">' + esc(errText(e)) + '</div>';
+    return;
+  }
+  drawPending();
+}
+
+function drawPending() {
+  if (!approval.isApprover) { $('apprCard').classList.add('hidden'); return; }
+  $('apprCard').classList.remove('hidden');
+  $('apprCnt').textContent = pendingRows.length;
+  $('apprCnt').classList.toggle('hidden', !pendingRows.length);
+  $('apprList').innerHTML = pendingRows.length
+    ? pendingRows.map(x => patchItemHtml(x, true)).join('')
+    : '<div class="empty">' + esc(t('appr.empty')) + '</div>';
+  $('apprList').querySelectorAll('[data-dc]').forEach(b => { b.onclick = () => openDecide(b.dataset.dc); });
+}
+
+function openDecide(id) {
+  decideTarget = pendingRows.find(x => x.id === id);
+  if (!decideTarget) return;
+  $('dComment').value = '';
+  paintDecide(decideTarget);
+  openOvl('decideSheet');
+}
+
+function paintDecide(x) {
+  const row = (k, v) => '<span class="k">' + esc(t(k)) + '</span>' + v;
+  $('dInfo').innerHTML = [
+    row('appr.applicant', esc(t('patch.who', { name: x.name, id: x.empId, dept: x.dept }))),
+    row('appr.patch', '<b>' + esc(ymdLabel(x.date)) + ' ' + esc(x.time) + '</b>　' + esc(typeText(x.type))),
+    row('appr.reason', esc(x.reason)),
+    row('appr.applied', esc(x.appliedAt) + '　・　' +
+      (x.overLimit ? '<span class="over">' + esc(t('patch.nth', { n: x.count })) + '　⚠ ' +
+                     esc(t('appr.over', { limit: pendingLimit || '' })) + '</span>'
+                   : esc(t('patch.nth', { n: x.count }))))
+  ].join('<br>');
+}
+
+function closeDecide() { decideTarget = null; closeOvl('decideSheet'); }
+
+async function decide(decision) {
+  if (!decideTarget) return;
+  const comment = $('dComment').value.trim();
+  if (decision === 'reject' && !comment) return toast(t('appr.needComment'), 'bad');
+
+  ['dApprove', 'dReject'].forEach(id => { $(id).disabled = true; });
+  try {
+    await api('patchDecide', authBody({ id: decideTarget.id, decision: decision, comment: comment }));
+    closeDecide();
+    toast(decision === 'approve' ? t('appr.doneApprove') : t('appr.doneReject'));
+    loadPending();
+  } catch (e) {
+    if (isAuthErr(e)) { closeDecide(); return logout(); }
+    toast('✕ ' + errText(e), 'bad');
+    closeDecide();
+    loadPending();                 // 可能已被別人（人資）簽掉，重抓清單
+  } finally {
+    ['dApprove', 'dReject'].forEach(id => { $(id).disabled = false; });
+  }
+}
+
+/* ─── 登入 / 登出 ─── */
+async function login() {
+  const empId = $('empId').value.trim();
+  const pin = $('pin').value.trim();
+  if (!empId || !pin) return toast(t('login.needBoth'), 'bad');
+  $('loginBtn').disabled = true; loading(true, t('loading.login'));
+  try {
+    const r = await api('login', { empId: empId, pin: pin });
+    auth = { empId: r.empId, token: r.token, name: r.name, dept: r.dept };
+    if ($('remember').checked) localStorage.setItem(LS, JSON.stringify(auth));
+    else sessionStorage.setItem(LS, JSON.stringify(auth));
+    enterMain(r);
+  } catch (e) {
+    toast('✕ ' + errText(e), 'bad');
+  } finally {
+    $('loginBtn').disabled = false; loading(false);
+  }
+}
+
+function logout() {
+  OriginalBridge.clear();
+  localStorage.removeItem(LS); sessionStorage.removeItem(LS); localStorage.removeItem(LS_HOME);
+  if (pendingType) closeConfirm();
+  ['patchSheet', 'decideSheet'].forEach(id => { $(id).classList.remove('on'); $(id).classList.add('hidden'); });
+  auth = null; todayRows = []; histResult = null;
+  reminders = []; firedIds = {}; rmdQueue = []; rmdShowing = null; announcements = [];
+  approval = { isApprover: false, pending: 0 }; patchInfo = null; pendingRows = []; decideTarget = null;
+  $('rmdCard').classList.add('hidden');
+  $('apprCard').classList.add('hidden');
+  $('remind').classList.remove('on'); $('remind').classList.add('hidden');
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  $('mainView').classList.add('hidden');
+  $('loginView').classList.remove('hidden');
+  $('pin').value = '';
+}
+
+/* ─── 首頁資料 ───
+   一個請求（today + full）就帶回設定、今日紀錄、提醒、補卡、待簽；
+   並存一份在手機裡，下次開 App 先秒開畫面，再在背景更新。 */
+const LS_CFG = 'gpsclock.cfg', LS_HOME = 'gpsclock.home';
+let refreshing = null;
+
+function saveLocal(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+function loadLocal(key) { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } }
+
+/** 把伺服器回來的首頁資料套到畫面上；缺哪一塊就保留原本的 */
+function applyHome(r) {
+  if (r.cfg) { cfg = r.cfg; saveLocal(LS_CFG, r.cfg); if (pos) render(); }
+  if (r.today) drawToday(r.today);
+  if (r.reminders) setReminders(r.reminders);
+  if (r.announcements) setAnnouncements(r.announcements);
+  if (r.approval) approval = r.approval;
+  if (r.patch) { patchInfo = r.patch; drawPatches(); }
+  if (r.pending) {
+    pendingRows = r.pending.rows || []; pendingLimit = r.pending.limit || 0;
+    approval.pending = pendingRows.length;
+  } else if (r.approval && !r.approval.isApprover) {
+    pendingRows = [];
+  }
+  drawPending();
+  if (auth && r.today) {
+    saveLocal(LS_HOME, { empId: auth.empId, day: ymd(new Date()), today: r.today, reminders: r.reminders,
+                         announcements: announcements,
+                         approval: approval, patch: patchInfo,
+                         pending: approval.isApprover ? { rows: pendingRows, limit: pendingLimit } : null });
+  }
+}
+
+/** 向伺服器重抓首頁資料；同時間只跑一個。quiet＝false 時連不上會提示 */
+function refreshToday(quiet) {
+  if (!auth) return Promise.resolve();
+  if (refreshing) return refreshing;
+  refreshing = (async () => {
+    try {
+      applyHome(await api('today', authBody({ full: 1 })));
+    } catch (e) {
+      if (isAuthErr(e)) logout();
+      else if (quiet === false) toast(t('net.offline') + '（' + errText(e) + '）', 'warn');
+    } finally {
+      refreshing = null;
+    }
+  })();
+  return refreshing;
+}
+
+function enterMain(r) {
+  $('uName').textContent = auth.name;
+  $('uMeta').textContent = auth.dept + '　' + auth.empId;
+  $('loginView').classList.add('hidden');
+  $('mainView').classList.remove('hidden');
+  setQRange('thisMonth');
+  histResult = null;
+  $('histList').innerHTML = '<div class="empty">' + esc(t('hist.hint')) + '</div>';
+  approval = r.approval || { isApprover: false, pending: 0 };
+  patchInfo = null; pendingRows = [];
+  drawToday([]); setReminders([]); setAnnouncements([]); drawPatches();
+  applyHome(r);
+  startWatch();
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (!standalone && !localStorage.getItem(LS_BANNER)) $('installBanner').classList.remove('hidden');
+}
+
+/* ─── 啟動 ─── */
+async function boot() {
+  applyI18n();
+  tick(); setInterval(tick, 1000);
+
+  document.querySelectorAll('.langseg button').forEach(b => { b.onclick = () => setLang(b.dataset.lang); });
+  $('loginBtn').onclick = login;
+  $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+  $('logoutBtn').onclick = () => { if (confirm(t('main.logoutConfirm'))) logout(); };
+  $('btnIn').onclick = () => askPunch('上班');
+  $('btnOut').onclick = () => askPunch('下班');
+  $('cCancel').onclick = closeConfirm;
+  $('cGo').onclick = () => {
+    const tp = pendingType;
+    closeConfirm();
+    if (tp) punch(tp);
+  };
+  $('confirm').addEventListener('click', e => { if (e.target.id === 'confirm') closeConfirm(); });
+  $('rOk').onclick = ackReminder;
+
+  $('patchNew').onclick = openPatchForm;
+  $('pfCancel').onclick = () => closeOvl('patchSheet');
+  $('pfSend').onclick = submitPatch;
+  $('pfDate').addEventListener('change', updateOverWarn);
+  document.querySelectorAll('[data-pt]').forEach(b => { b.onclick = () => { pfType = b.dataset.pt; paintPatchForm(); }; });
+  $('patchSheet').addEventListener('click', e => { if (e.target.id === 'patchSheet') closeOvl('patchSheet'); });
+  $('dCancel').onclick = closeDecide;
+  $('dApprove').onclick = () => decide('approve');
+  $('dReject').onclick = () => decide('reject');
+  $('decideSheet').addEventListener('click', e => { if (e.target.id === 'decideSheet') closeDecide(); });
+
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (pendingType) closeConfirm();
+    if (!$('patchSheet').classList.contains('hidden')) closeOvl('patchSheet');
+    if (decideTarget) closeDecide();
+  });
+
+  // 每 20 秒比對一次提醒時間；每 5 分鐘向伺服器重抓提醒與待簽數
+  setInterval(() => { if (auth) checkReminders(); }, 20000);
+  setInterval(refreshToday, 300000);
+  // 手機從休眠醒來、或切回 App 時立刻補檢查，順便更新補卡狀態
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && auth) { checkReminders(); refreshToday(); }
+  });
+  $('histBtn').onclick = loadHistory;
+  document.querySelectorAll('[data-q]').forEach(b => {
+    b.onclick = () => { setQRange(b.dataset.q); loadHistory(); };
+  });
+  $('closeBanner').onclick = () => {
+    $('installBanner').classList.add('hidden'); localStorage.setItem(LS_BANNER, '1');
+  };
+
+  // 打卡地點設定先用手機裡存的，定位畫面不必等網路；登入或背景更新時會換成最新的
+  cfg = loadLocal(LS_CFG);
+
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(LS) || sessionStorage.getItem(LS) || 'null'); } catch (e) {}
+  if (saved && saved.empId && saved.token) {
+    auth = saved;
+    // 已登入：立刻用上次的資料開畫面（同一天才用），背景再抓最新的。
+    // 連不上網路不會把人登出，只有伺服器明確說登入失效才登出。
+    const home = loadLocal(LS_HOME);
+    enterMain(home && home.empId === auth.empId && home.day === ymd(new Date()) ? home : {});
+    refreshToday(false);
+    return;
+  }
+  $('loginView').classList.remove('hidden');
+}
+
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+boot();
+</script>
+</body>
+</html>

@@ -1,0 +1,1674 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070c18">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="戰情室">
+<link rel="manifest" href="dashboard.webmanifest">
+<link rel="apple-touch-icon" href="dash-icon-180.png">
+<link rel="icon" href="dash-favicon-32.png">
+<title>出勤戰情室</title>
+<style>
+:root{
+  --bg:#070c18; --panel:#0f1729; --panel2:#141f38; --line:#1f2d4d;
+  --ink:#e8eefc; --muted:#7d8cad;
+  --ok:#22c55e; --work:#38bdf8; --off:#94a3b8; --late:#f59e0b; --bad:#ef4444; --none:#475569;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+  min-height:100vh;padding:14px 16px 28px;font-variant-numeric:tabular-nums}
+.hidden{display:none !important}
+button{font-family:inherit;cursor:pointer}
+input,select{font-family:inherit}
+
+/* 登入 */
+#login{max-width:400px;margin:14vh auto 0;background:var(--panel);border:1px solid var(--line);
+  border-radius:18px;padding:30px 26px;text-align:center}
+#login h1{margin:0 0 6px;font-size:23px;letter-spacing:5px}
+#login p{margin:0 0 22px;color:var(--muted);font-size:13px}
+#login input{width:100%;padding:14px;font-size:17px;border:1.5px solid var(--line);border-radius:12px;
+  background:#0a1120;color:var(--ink);text-align:center;letter-spacing:3px}
+#login input:focus{outline:0;border-color:var(--work)}
+#login button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:#1d4ed8;
+  color:#fff;font-size:16px;font-weight:700;letter-spacing:2px}
+#login .msg{color:var(--bad);font-size:13px;margin-top:12px;line-height:1.6;min-height:18px}
+
+/* 安裝成 App */
+#login .inst{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;
+  color:var(--muted);line-height:1.8}
+#login .inst button{background:#0f2440;border:1px solid #24456f;color:#cfe1ff;font-size:14px;margin-top:0}
+#login .inst b{color:var(--ink)}
+/* 裝成 App 後，iPhone 橫放時避開瀏海 */
+@media (display-mode: standalone){
+  body{padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right));
+    padding-bottom:max(28px, env(safe-area-inset-bottom))}
+}
+
+/* 頂列 */
+.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.bar h1{margin:0;font-size:20px;font-weight:800;letter-spacing:3px}
+.bar .date{color:var(--muted);font-size:13.5px}
+.bar .clock{font-size:26px;font-weight:300;letter-spacing:1px;margin-left:4px}
+.bar .sp{margin-left:auto;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.chipbtn{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:9px;
+  padding:8px 13px;font-size:12.5px}
+.chipbtn:hover{color:var(--ink);border-color:#31456f}
+.chipbtn.on{background:#16305c;border-color:#2f5fb0;color:#cfe1ff}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--ok);animation:bl 1.8s infinite}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* 分頁 */
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.tab{background:0;border:0;border-bottom:2px solid transparent;color:var(--muted);
+  padding:10px 18px;font-size:14px;font-weight:600;letter-spacing:1px}
+.tab:hover{color:var(--ink)}
+.tab.on{color:#cfe1ff;border-bottom-color:#2f5fb0}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(7,1fr);gap:11px;margin-bottom:14px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 12px;
+  border-top:3px solid var(--none)}
+.kpi .n{font-size:34px;font-weight:700;line-height:1.1}
+.kpi .l{font-size:12px;color:var(--muted);margin-top:3px;letter-spacing:1px}
+.kpi.k-total{border-top-color:#64748b}
+.kpi.k-arr{border-top-color:var(--ok)}    .kpi.k-arr .n{color:var(--ok)}
+.kpi.k-work{border-top-color:var(--work)} .kpi.k-work .n{color:var(--work)}
+.kpi.k-off{border-top-color:var(--off)}   .kpi.k-off .n{color:var(--off)}
+.kpi.k-abs{border-top-color:var(--none)}  .kpi.k-abs .n{color:#cbd5e1}
+.kpi.k-hr{border-top-color:#a78bfa}       .kpi.k-hr .n{color:#c4b5fd}
+.kpi.k-bad{border-top-color:var(--bad)}   .kpi.k-bad .n{color:var(--bad)}
+.kpi.hot{animation:flash 1.2s ease-out}
+@keyframes flash{0%{background:#2a1520}100%{background:var(--panel)}}
+
+/* 版面 */
+.cols{display:grid;grid-template-columns:1fr 330px;gap:14px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.panel h2{margin:0 0 11px;font-size:13px;color:var(--muted);font-weight:700;letter-spacing:2px;
+  display:flex;align-items:center;gap:8px}
+.panel h2 span{margin-left:auto;font-weight:400;font-size:12px}
+
+.filters{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.txt{background:#0a1120;border:1px solid var(--line);color:var(--ink);border-radius:9px;
+  padding:8px 11px;font-size:13px}
+.txt:focus{outline:0;border-color:var(--work)}
+.filters .push{margin-left:auto}
+
+/* 人員卡 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:9px}
+.p{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:10px 11px;
+  border-left:4px solid var(--none);transition:transform .12s}
+.p:hover{transform:translateY(-2px)}
+.p.s-work{border-left-color:var(--work)} .p.s-off{border-left-color:var(--off)}
+.p.s-none{border-left-color:var(--none);opacity:.62}
+.p.bad{border-left-color:var(--bad);background:#2a1420}
+.p .nm{font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:6px}
+.p .nm em{font-style:normal;font-size:10.5px;color:var(--muted);font-weight:400}
+.p .dp{font-size:11px;color:var(--muted);margin-top:2px;display:flex;gap:6px;flex-wrap:wrap}
+.p .hr{margin-top:5px;font-size:11.5px;color:#a5b4cf}
+.p .hr b{color:#e8eefc;font-size:13px}
+.p .out sup{color:var(--late);font-size:9px}
+.p .tm{margin-top:7px;font-size:12.5px;display:flex;gap:8px}
+.p .in b{color:var(--ok)} .p .out b{color:var(--off)}
+.p .warn{margin-top:5px;font-size:11px;color:var(--late)}
+.p .warn.err{color:var(--bad)}
+.p .no{margin-top:7px;font-size:12.5px;color:var(--none)}
+
+/* 動態 */
+.feed{max-height:352px;overflow-y:auto;margin:-4px -4px 0}
+.f{display:flex;gap:9px;align-items:baseline;padding:8px 4px;border-bottom:1px solid var(--line);font-size:13px}
+.f:last-child{border-bottom:0}
+.f .t{color:var(--muted);font-size:11.5px;flex:none;width:56px}
+.f .n{font-weight:700}
+.f .g{font-size:10.5px;padding:2px 7px;border-radius:99px;flex:none}
+.g.in{background:#0d3b26;color:#4ade80} .g.out{background:#3a2410;color:#fbbf24}
+.f .d{margin-left:auto;color:var(--muted);font-size:11px;text-align:right;flex:none}
+.f.bad .d{color:var(--bad)}
+
+/* 超時提醒名單 */
+.rr{display:flex;gap:9px;align-items:baseline;padding:9px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.rr:last-child{border-bottom:0}
+.rr .t{color:var(--late);font-weight:700;font-variant-numeric:tabular-nums;flex:none;width:44px}
+.rr .n{font-weight:700}
+.rr .m{color:var(--muted);font-size:11.5px;margin-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rr .s{margin-left:auto;flex:none;font-size:11px;padding:2px 8px;border-radius:99px}
+.rr .s.ok{background:#0d3b26;color:#4ade80}
+.rr .s.no{background:#3a2410;color:#fbbf24}
+
+/* 地圖 */
+#map{width:100%;height:auto;display:block;background:#0a1120;border-radius:10px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:9px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+
+/* 表格 */
+.tblwrap{overflow-x:auto;max-height:64vh;overflow-y:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:#111c33;color:var(--muted);font-size:11.5px;letter-spacing:1px;z-index:1}
+tbody tr:hover{background:var(--panel2)}
+td.num{text-align:right}
+.badge{font-size:11px;padding:3px 9px;border-radius:99px}
+.badge.on{background:#0d3b26;color:#4ade80}
+.badge.off{background:#33202a;color:#fca5a5}
+.badge.lock{background:#3a2410;color:#fbbf24;margin-left:6px}
+.mini{background:var(--panel2);border:1px solid var(--line);color:#b9c8e6;border-radius:7px;
+  padding:5px 10px;font-size:12px;margin-right:5px}
+.mini:hover{border-color:#31456f;color:#fff}
+.mini.danger{color:#fca5a5;border-color:#5b2230}
+.pin{letter-spacing:2px}
+.primary{background:#1d4ed8;border:0;color:#fff;border-radius:9px;padding:9px 18px;font-size:13.5px;font-weight:700}
+.primary:hover{background:#2563eb}
+.primary:disabled{opacity:.5}
+
+/* 日期切換 */
+.datenav{display:inline-flex;align-items:center;gap:5px}
+.datenav .txt{padding:7px 9px;font-size:13px;color-scheme:dark}
+.datenav .chipbtn{padding:7px 10px}
+#pastBox{display:flex;align-items:center;gap:10px}
+#pastBox b{color:#dbeafe}
+
+/* 補卡簽核 */
+.tabcnt{background:#dc2626;color:#fff;border-radius:99px;font-size:10.5px;padding:1px 7px;margin-left:5px;font-weight:700}
+.pst{font-size:11px;padding:3px 9px;border-radius:99px;font-weight:700;white-space:nowrap}
+.pst.pending{background:#3a2410;color:#fbbf24}
+.pst.approved{background:#0d3b26;color:#4ade80}
+.pst.rejected{background:#33202a;color:#fca5a5}
+.pst.withdrawn,.pst.voided{background:#1e293b;color:#94a3b8}
+td .sub{font-size:11px;color:var(--muted);margin-top:3px;white-space:normal;line-height:1.5}
+td .sub.bad{color:#fca5a5}
+td.wrap{white-space:normal;min-width:150px;max-width:260px;line-height:1.5}
+.overx{color:#f87171;font-weight:700}
+.tohr{font-size:11px;color:#c4b5fd;background:#2e1065;padding:2px 8px;border-radius:99px;white-space:nowrap}
+tr.voided td{opacity:.6}
+.mini.danger{color:#fca5a5;border-color:#5b2230}
+.dangerbtn{background:#7f1d1d;border:0;color:#fecaca;border-radius:9px;padding:9px 18px;font-size:13.5px;font-weight:700}
+.dangerbtn:hover{background:#991b1b}
+.dangerbtn:disabled,.primary:disabled{opacity:.5}
+.fld textarea{width:100%;padding:11px;font-size:14px;border:1.5px solid var(--line);border-radius:10px;
+  background:#0a1120;color:var(--ink);font-family:inherit;resize:vertical;line-height:1.55}
+.fld textarea:focus{outline:0;border-color:var(--work)}
+#dBody select.txt,#dBody input.txt{width:100%;min-width:190px}
+.p .warn.patch{color:#a5b4fc}
+.f .d .pt{color:#a5b4fc}
+
+/* 人員卡可點選 → 出勤調整 */
+.p{cursor:pointer}
+.p:hover{border-color:#31456f}
+.p .warn.hred{color:#f0abfc}
+.p .ses{font-size:10px;color:var(--muted);margin-left:4px}
+.box.wide{max-width:560px}
+.ahead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ahead h3{margin:0}
+.ahead .chipbtn{margin-left:auto}
+.adate{display:flex;align-items:center;gap:6px;margin-bottom:12px}
+.adate .txt{color-scheme:dark}
+.arow{display:flex;align-items:center;gap:9px;padding:10px 4px;border-bottom:1px solid var(--line);font-size:13.5px}
+.arow:last-child{border-bottom:0}
+.arow .t{font-weight:700;font-variant-numeric:tabular-nums;flex:none;min-width:66px}
+.arow .t small{display:block;font-weight:400;font-size:10.5px;color:var(--late)}
+.arow .src{color:var(--muted);font-size:12px;line-height:1.5;flex:1;min-width:0}
+.arow .src .pt{color:#a5b4fc} .arow .src .hr{color:#f0abfc} .arow .src .bd{color:var(--bad)}
+.arow .ops{flex:none;display:flex}
+.arow.voided{opacity:.5}
+.arow.voided .t{text-decoration:line-through}
+.arow.editing{background:#16305c;border-radius:9px}
+.aform{margin-top:14px;padding:14px;background:var(--panel2);border:1px solid var(--line);border-radius:12px}
+.aform h4{margin:0 0 11px;font-size:13.5px;letter-spacing:1px}
+.seg{display:flex;gap:7px;margin-bottom:11px}
+.seg button{flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:#0a1120;
+  color:var(--muted);font-size:14px;font-weight:700}
+.seg button.on[data-at="上班"]{border-color:var(--ok);color:#4ade80;background:#0d3b26}
+.seg button.on[data-at="下班"]{border-color:#f59e0b;color:#fbbf24;background:#3a2410}
+.aform .fld .row > *{flex:1;min-width:0}
+.aform input[type=date],.aform input[type=time]{color-scheme:dark}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.chips .mini{margin:0}
+.arow .g{font-size:10.5px;padding:2px 7px;border-radius:99px;flex:none}
+.ahead .chipbtn,#aHours{white-space:nowrap}
+.adate{flex-wrap:wrap}
+@media(max-width:640px){
+  #amodal{align-items:flex-start;padding:10px}
+  #amodal .box{padding:16px 14px}
+  .arow{gap:7px;font-size:13px}
+  .arow .t{min-width:44px}
+}
+
+/* 公告 */
+.annt{font-weight:700;font-size:14px}
+.annb{color:var(--muted);font-size:11.5px;margin-top:3px;white-space:normal;line-height:1.5;max-width:420px}
+.bar2{height:7px;border-radius:99px;background:#23324f;overflow:hidden;width:120px;margin-top:5px}
+.bar2 i{display:block;height:100%;background:var(--ok)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rmh{margin:0 0 8px;font-size:13px;color:var(--ok);letter-spacing:1px}
+.rmh.rmh-bad{color:var(--late)}
+.rmlist{max-height:46vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px}
+.rmlist .rr2{display:flex;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.rmlist .rr2:last-child{border-bottom:0}
+.rmlist .rr2 span.d{color:var(--muted);font-size:11.5px}
+.rmlist .rr2 span.t{margin-left:auto;color:var(--muted);font-size:11.5px}
+.fld .checks{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.fld .checks label{display:inline-flex;align-items:center;gap:7px;margin:0;font-size:13px;color:var(--ink);font-weight:400}
+.fld .checks input{width:auto;padding:0;margin:0}
+#anDepts{background:#0a1120;border:1.5px solid var(--line);color:var(--ink);border-radius:10px;padding:6px}
+#anDepts option{padding:4px 6px}
+.aform .row textarea,.box .row textarea,.box .row input{flex:1;min-width:0}
+
+/* Modal */
+#modal,#pmodal,#amodal,#amodalAnn,#rmodal{position:fixed;inset:0;background:rgba(4,8,18,.72);display:flex;align-items:center;
+  justify-content:center;z-index:50;padding:16px;overflow-y:auto}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;width:100%;max-width:420px}
+.box h3{margin:0 0 16px;font-size:16px;letter-spacing:2px}
+.fld{margin-bottom:13px}
+.fld label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;font-weight:600}
+.fld input,.fld select{width:100%;padding:11px;font-size:15px;border:1.5px solid var(--line);
+  border-radius:10px;background:#0a1120;color:var(--ink)}
+.fld input:focus,.fld select:focus{outline:0;border-color:var(--work)}
+.fld input:disabled{opacity:.55}
+.fld .row{display:flex;gap:8px}
+.fld .hint{font-size:11.5px;color:var(--muted);margin-top:5px;line-height:1.55}
+.box .acts{display:flex;gap:9px;margin-top:19px}
+.box .acts .primary{flex:1}
+.modalerr{color:#fca5a5;font-size:12.5px;margin-top:11px;line-height:1.6;min-height:16px}
+
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:26px 0}
+.err{background:#2a1420;border:1px solid #5b2230;color:#fca5a5;border-radius:11px;padding:11px 13px;
+  font-size:13px;margin-bottom:12px;line-height:1.6}
+.info{background:#0f2440;border:1px solid #24456f;color:#a8c6f0;border-radius:11px;padding:11px 13px;
+  font-size:12.5px;margin-bottom:12px;line-height:1.7}
+#toast{position:fixed;left:50%;transform:translate(-50%,140%);bottom:26px;padding:13px 22px;border-radius:12px;
+  font-size:14px;color:#fff;z-index:80;transition:transform .3s;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+#toast.show{transform:translate(-50%,0)}
+#toast.ok{background:#047857} #toast.bad{background:#b91c1c}
+
+@media(max-width:1180px){ .kpis{grid-template-columns:repeat(4,1fr)} .cols{grid-template-columns:1fr} }
+@media(max-width:640px){
+  body{padding:10px 11px 24px}
+  .kpis{grid-template-columns:repeat(2,1fr);gap:8px}
+  .kpi .n{font-size:27px}
+  .bar h1{font-size:17px} .bar .clock{font-size:21px}
+  .tab{padding:9px 12px;font-size:13px}
+}
+body.tv .grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+body.tv .kpi .n{font-size:46px}
+body.tv .p .nm{font-size:17px}
+</style>
+</head>
+<body>
+
+<!-- ══════════ 登入 ══════════ -->
+<div id="login" class="hidden">
+  <h1>出勤戰情室</h1>
+  <p>本頁僅供人資與主管使用</p>
+  <input id="pw" type="password" placeholder="管理密碼" autocomplete="current-password">
+  <button id="loginBtn">進　入</button>
+  <div class="msg" id="loginErr"></div>
+  <div class="inst hidden" id="instBox">
+    <button id="instBtn" class="hidden">📲 安裝成 App</button>
+    <div id="instIos" class="hidden">
+      想像 App 一樣從主畫面開啟？<br>
+      用 <b>Safari</b> 開啟本頁，點下方 <b>分享</b> ⬆︎ → <b>加入主畫面</b>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 主體 ══════════ -->
+<div id="app" class="hidden">
+  <div class="bar">
+    <h1>出勤戰情室</h1>
+    <span class="date" id="dateTxt">—</span>
+    <span class="clock" id="clockTxt">--:--:--</span>
+    <span class="datenav" id="dateNav">
+      <button class="chipbtn" id="prevDay" title="前一天">◀</button>
+      <input class="txt" type="date" id="boardDate">
+      <button class="chipbtn" id="nextDay" title="後一天">▶</button>
+      <button class="chipbtn" id="todayBtn">今天</button>
+    </span>
+    <div class="sp">
+      <span class="live" id="liveBox"><i></i><span id="updTxt">—</span></span>
+      <button class="chipbtn on" id="autoBtn">自動更新 30 秒</button>
+      <button class="chipbtn" id="refreshBtn">立即更新</button>
+      <button class="chipbtn" id="tvBtn">大螢幕</button>
+      <button class="chipbtn hidden" id="instChip">📲 安裝 App</button>
+      <button class="chipbtn" id="outBtn">登出</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-v="board">即時看板</button>
+    <button class="tab" data-v="emp">員工管理</button>
+    <button class="tab" data-v="patch">補卡簽核<span class="tabcnt hidden" id="patchTabCnt">0</span></button>
+    <button class="tab" data-v="ann">公告</button>
+    <button class="tab" data-v="export">匯出報表</button>
+  </div>
+
+  <div id="errBox" class="err hidden"></div>
+  <div id="pastBox" class="info hidden"></div>
+
+  <!-- ─── 即時看板 ─── -->
+  <div id="viewBoard">
+    <div class="kpis">
+      <div class="kpi k-total"><div class="n" id="kTotal">0</div><div class="l">應到人數</div></div>
+      <div class="kpi k-arr"><div class="n" id="kArr">0</div><div class="l">已到</div></div>
+      <div class="kpi k-work"><div class="n" id="kWork">0</div><div class="l">上班中</div></div>
+      <div class="kpi k-off"><div class="n" id="kOff">0</div><div class="l">已下班</div></div>
+      <div class="kpi k-abs"><div class="n" id="kAbs">0</div><div class="l">尚未打卡</div></div>
+      <div class="kpi k-hr"><div class="n" id="kHours">0</div><div class="l">累計工時(小時)</div></div>
+      <div class="kpi k-bad"><div class="n" id="kBad">0</div><div class="l">位置異常</div></div>
+    </div>
+
+    <div class="cols">
+      <div class="panel">
+        <h2>人員狀態 <span id="ruleTxt"></span></h2>
+        <div class="filters" id="filters"></div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <div>
+        <div class="panel">
+          <h2>即時打卡動態 <span id="feedCnt"></span></h2>
+          <div class="feed" id="feed"></div>
+        </div>
+        <div class="panel hidden" id="rmdPanel">
+          <h2>超時提醒名單 <span id="rmdCnt"></span></h2>
+          <div id="rmdBoard"></div>
+        </div>
+        <div class="panel">
+          <h2>今日打卡位置</h2>
+          <svg id="map" viewBox="0 0 300 300"></svg>
+          <div class="legend">
+            <span><i style="background:var(--ok)"></i>上班</span>
+            <span><i style="background:#fbbf24"></i>下班</span>
+            <span><i style="background:var(--bad)"></i>異常</span>
+            <span><i style="background:#2f5fb0"></i>打卡範圍</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 員工管理 ─── -->
+  <div id="viewEmp" class="hidden">
+    <div class="panel">
+      <h2>員工名冊 <span id="empCnt"></span></h2>
+      <div class="filters">
+        <button class="primary" id="addBtn">＋ 新增員工</button>
+        <select class="txt" id="empDept"><option>全部</option></select>
+        <label class="live"><input type="checkbox" id="showOff"> 顯示已停用</label>
+        <label class="live"><input type="checkbox" id="showPin"> 顯示 PIN</label>
+        <input class="txt push" id="empKw" placeholder="搜尋姓名／工號">
+      </div>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>員工編號</th><th>姓名</th><th>部門</th><th>PIN</th><th>狀態</th>
+            <th class="num">打卡筆數</th><th>操作</th></tr></thead>
+          <tbody id="empBody"></tbody>
+        </table>
+      </div>
+      <div class="info" style="margin:14px 0 0">
+        改 PIN 後，該員工手機上的登入會自動失效並要求重新登入。<br>
+        已有打卡紀錄的員工<b>不能刪除</b>（出勤紀錄依勞基法須保存 5 年），離職請改為「停用」。
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 補卡簽核 ─── -->
+  <div id="viewPatch" class="hidden">
+    <div class="panel">
+      <h2>補卡申請 <span id="patchCnt"></span></h2>
+      <div class="filters">
+        <select class="txt" id="pStatus">
+          <option value="待審">待審</option><option value="全部">全部狀態</option>
+          <option value="核准">核准</option><option value="駁回">駁回</option>
+          <option value="撤回">撤回</option><option value="作廢">作廢</option>
+        </select>
+        <select class="txt" id="pDept"><option>全部</option></select>
+        <label class="live">補卡日期</label><input class="txt" type="date" id="pFrom">
+        <label class="live">～</label><input class="txt" type="date" id="pTo">
+        <input class="txt push" id="pKw" placeholder="搜尋姓名／工號">
+        <button class="primary" id="pBtn">查詢</button>
+      </div>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>申請時間</th><th>員工</th><th>部門</th><th>補卡</th><th>原因</th>
+            <th class="num">當月第幾次</th><th>簽核主管</th><th>狀態／簽核</th><th>操作</th></tr></thead>
+          <tbody id="pBody"></tbody>
+        </table>
+      </div>
+      <div class="info" style="margin:14px 0 0">
+        待審的單人資可以<b>代簽</b>（主管請假，或部門沒設簽核主管時）。當月次數超過上限會標紅，但仍可核准。<br>
+        已核准的補卡若有問題只能<b>作廢</b>：系統不會刪除任何紀錄，只會把那筆補卡從工時、看板、報表中排除，並留下作廢人、時間與原因。
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>部門簽核主管 <span id="deptHint"></span></h2>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>部門</th><th class="num">人數</th><th>簽核主管</th><th>通知 Email（選填）</th></tr></thead>
+          <tbody id="dBody"></tbody>
+        </table>
+      </div>
+      <div class="filters" style="margin:12px 0 0"><button class="primary push" id="dSave">儲存部門主管</button></div>
+      <div class="info" style="margin:12px 0 0">
+        沒設簽核主管的部門，補卡單會直接送到上方清單由人資審核；主管本人申請的補卡也會送人資，不會自己簽自己。<br>
+        有填 Email 的主管，員工送單時會收到通知信。人資的通知信箱請到試算表「設定」分頁的「人資通知Email」填寫。
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 公告 ─── -->
+  <div id="viewAnn" class="hidden">
+    <div class="panel">
+      <h2>公告 <span id="annCnt"></span></h2>
+      <div class="filters">
+        <button class="primary" id="annNew">＋ 新增公告</button>
+        <label class="live push"><input type="checkbox" id="annShowOff"> 顯示已停用／已結束</label>
+      </div>
+      <div class="tblwrap">
+        <table>
+          <thead><tr><th>公告</th><th>期間</th><th>對象</th><th>已讀</th><th>狀態</th><th>操作</th></tr></thead>
+          <tbody id="annBody"></tbody>
+        </table>
+      </div>
+      <div class="info" style="margin:14px 0 0">
+        公告只要打中文，越南文與英文由系統自動翻譯（和超時提醒同一套）；需要精準用字時，可在新增／編輯視窗自行填寫譯文。<br>
+        勾選「需要員工按我已閱讀」才會統計已讀；未勾選的公告只是顯示，不會要求員工回覆。
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── 匯出報表 ─── -->
+  <div id="viewExport" class="hidden">
+    <div class="panel">
+      <h2>匯出打卡資料</h2>
+      <div class="filters">
+        <label class="live">起</label><input class="txt" type="date" id="exFrom">
+        <label class="live">迄</label><input class="txt" type="date" id="exTo">
+        <select class="txt" id="exDept"><option>全部</option></select>
+        <select class="txt" id="exMode">
+          <option value="summary">每日彙總（每人每日一列）</option>
+          <option value="detail">打卡明細（每筆一列）</option>
+        </select>
+        <button class="primary" id="exBtn">查詢</button>
+        <button class="chipbtn" id="dlBtn" disabled>下載 CSV</button>
+      </div>
+      <div class="filters" style="margin-bottom:8px">
+        <button class="chipbtn" data-q="thisMonth">本月</button>
+        <button class="chipbtn" data-q="lastMonth">上月</button>
+        <button class="chipbtn" data-q="7d">近 7 天</button>
+        <button class="chipbtn" data-q="today">今天</button>
+      </div>
+      <div id="exInfo" class="info hidden"></div>
+      <div class="tblwrap"><table><thead id="exHead"></thead><tbody id="exBody"></tbody></table></div>
+      <div class="empty" id="exEmpty">選好條件後按「查詢」</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 員工編輯視窗 ══════════ -->
+<div id="modal" class="hidden">
+  <div class="box">
+    <h3 id="mTitle">新增員工</h3>
+    <div class="fld"><label>員工編號</label>
+      <input id="mId" placeholder="例如 A001" autocapitalize="characters">
+      <div class="hint" id="mIdHint">建立後不建議變更，因為打卡紀錄是用編號對應的。</div>
+    </div>
+    <div class="fld"><label>姓名</label><input id="mName" placeholder="王小明"></div>
+    <div class="fld"><label>部門</label><input id="mDept" list="deptList" placeholder="管理部">
+      <datalist id="deptList"></datalist></div>
+    <div class="fld"><label>PIN 碼</label>
+      <div class="row"><input id="mPin" class="pin" placeholder="4～12 碼英數字">
+        <button class="mini" id="mRand" style="flex:none">隨機</button></div>
+      <div class="hint">員工用「員工編號＋PIN」登入打卡 App。</div>
+    </div>
+    <div class="fld"><label>狀態</label>
+      <select id="mActive"><option value="true">啟用</option><option value="false">停用（離職／留職停薪）</option></select>
+    </div>
+    <div class="modalerr" id="mErr"></div>
+    <div class="acts">
+      <button class="chipbtn" id="mCancel" style="flex:none">取消</button>
+      <button class="primary" id="mSave">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 補卡代簽／作廢視窗 ══════════ -->
+<div id="pmodal" class="hidden">
+  <div class="box">
+    <h3 id="pmTitle">代簽補卡</h3>
+    <div class="info" id="pmInfo" style="margin-bottom:12px"></div>
+    <div class="fld"><label id="pmLabel">簽核意見</label>
+      <textarea id="pmText" rows="3" maxlength="200"></textarea>
+      <div class="hint" id="pmHint"></div></div>
+    <div class="modalerr" id="pmErr"></div>
+    <div class="acts" id="pmActs"></div>
+  </div>
+</div>
+
+<!-- ══════════ 公告編輯視窗 ══════════ -->
+<div id="amodalAnn" class="hidden">
+  <div class="box wide">
+    <div class="ahead"><h3 id="anTitle">新增公告</h3><button class="chipbtn" id="anClose">關閉</button></div>
+    <div class="fld"><label>標題</label><input id="anT" maxlength="60" placeholder="例如：10/10 國慶日連假公告"></div>
+    <div class="fld"><label>內容</label>
+      <textarea id="anB" rows="5" maxlength="1000" placeholder="請用中文撰寫，系統會自動翻成越南文與英文"></textarea></div>
+    <div class="fld"><div class="row">
+      <div><label>開始日期（留空＝立即）</label><input type="date" id="anFrom"></div>
+      <div><label>結束日期（留空＝不限）</label><input type="date" id="anTo"></div>
+    </div></div>
+    <div class="fld"><label>對象部門</label>
+      <select class="txt" id="anDepts" multiple size="5" style="width:100%"></select>
+      <div class="hint">按住 Ctrl（Mac 為 Command）可複選；選「全部」＝全公司。</div>
+    </div>
+    <div class="fld"><div class="checks">
+      <label><input type="checkbox" id="anAck" checked> 需要員工按「我已閱讀」（才會統計已讀）</label>
+      <label><input type="checkbox" id="anActive" checked> 啟用</label>
+    </div></div>
+    <div class="fld">
+      <label><button class="mini" id="anTrToggle" type="button">▸ 自行填寫越南文／英文（選填）</button></label>
+      <div id="anTrBox" class="hidden">
+        <div class="row" style="margin-bottom:8px">
+          <input id="anTVi" maxlength="60" placeholder="越南文標題">
+          <input id="anTEn" maxlength="60" placeholder="英文標題">
+        </div>
+        <div class="row">
+          <textarea id="anBVi" rows="3" maxlength="1000" placeholder="越南文內容"></textarea>
+          <textarea id="anBEn" rows="3" maxlength="1000" placeholder="英文內容"></textarea>
+        </div>
+        <div class="hint">留空＝由系統自動翻譯；填了就以這裡的內容為準。</div>
+      </div>
+    </div>
+    <div class="modalerr" id="anErr"></div>
+    <div class="acts">
+      <button class="chipbtn" id="anCancel" style="flex:none">取消</button>
+      <button class="primary" id="anSave">儲存公告</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 已讀名單視窗 ══════════ -->
+<div id="rmodal" class="hidden">
+  <div class="box wide">
+    <div class="ahead"><h3 id="rmTitle">已讀名單</h3><button class="chipbtn" id="rmClose">關閉</button></div>
+    <div class="info" id="rmSum" style="margin-bottom:12px"></div>
+    <div class="cols2">
+      <div>
+        <h4 class="rmh">已讀 <span id="rmReadCnt"></span></h4>
+        <div class="rmlist" id="rmRead"></div>
+      </div>
+      <div>
+        <h4 class="rmh rmh-bad">未讀 <span id="rmUnreadCnt"></span></h4>
+        <div class="rmlist" id="rmUnread"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ 出勤調整視窗（點人員卡開啟） ══════════ -->
+<div id="amodal" class="hidden">
+  <div class="box wide">
+    <div class="ahead">
+      <h3 id="aTitle">出勤調整</h3>
+      <button class="chipbtn" id="aClose">關閉</button>
+    </div>
+    <div class="adate">
+      <button class="chipbtn" id="aPrev" title="前一天">◀</button>
+      <input class="txt" type="date" id="aDate">
+      <button class="chipbtn" id="aNext" title="後一天">▶</button>
+      <span class="live" id="aHours" style="margin-left:auto"></span>
+    </div>
+    <div id="aList"><div class="empty">載入中…</div></div>
+
+    <div class="aform">
+      <h4 id="aFormTitle">＋ 新增打卡</h4>
+      <div class="seg">
+        <button data-at="上班">上班</button>
+        <button data-at="下班">下班</button>
+      </div>
+      <div class="fld"><div class="row">
+        <div><label>日期</label><input type="date" id="aFDate"></div>
+        <div><label>時間</label><input type="time" id="aFTime"></div>
+      </div></div>
+      <div class="fld"><label>原因（必填，會留在安全紀錄）</label>
+        <input id="aReason" maxlength="70" placeholder="例如：忘記打卡，經主管確認">
+        <div class="chips" id="aChips">
+          <button class="mini" type="button">忘記打卡，經主管確認</button>
+          <button class="mini" type="button">手機故障無法打卡</button>
+          <button class="mini" type="button">公出，經主管確認</button>
+          <button class="mini" type="button">打錯卡</button>
+        </div>
+      </div>
+      <div class="modalerr" id="aErr"></div>
+      <div class="acts">
+        <button class="chipbtn hidden" id="aCancelEdit" style="flex:none">取消修改</button>
+        <button class="primary" id="aSave">新增打卡</button>
+      </div>
+    </div>
+    <div class="fld" style="margin:12px 0 0"><div class="hint">
+      原始打卡紀錄不會被刪除或覆蓋：修改＝作廢舊的＋新增一筆「人資補登」；作廢的紀錄會從工時、看板、報表排除，
+      但仍保留在試算表，並寫入安全紀錄。核准的補卡被作廢時，補卡申請單也會一併標示作廢。
+    </div></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="./bridge.js"></script>
+<script>
+/* ════════════════════════════════════════════════════════════
+   ★ 與 index.html 用同一個 API 網址 ★
+   ════════════════════════════════════════════════════════════ */
+
+
+const LS = 'gpsclock.admin';
+const $ = id => document.getElementById(id);
+let token = null, data = null, timer = null, auto = true;
+let view = 'board', dept = '全部', kw = '', lastFeedTop = '';
+let emps = [], empDepts = [], editing = null, exResult = null;
+let boardDate = '';   // 空＝今天
+let patchData = null, deptData = null, pmTarget = null;
+const PST = { '待審': 'pending', '核准': 'approved', '駁回': 'rejected', '撤回': 'withdrawn', '作廢': 'voided' };
+
+/* Google Apps Script 回應時間落差大（實測 2～16 秒）：每個請求都有逾時；
+   「讀取」類遇到斷線、逾時、系統忙碌自動重試，「寫入」類（存檔、簽核、作廢…）絕不自動重送 */
+const RETRY_ACTIONS = ['board', 'empList', 'adminPatchList', 'adminDeptList', 'adminDay', 'export',
+                       'adminAnnList', 'adminAnnReaders'];
+
+async function apiOnce(action, body, ms) {
+  return OriginalBridge.hr(action, body, ms);
+}
+
+async function api(action, body, opt) {
+  opt = opt || {};
+  const retry = opt.retry != null ? opt.retry : (RETRY_ACTIONS.includes(action) ? 2 : 0);
+  for (let i = 0; ; i++) {
+    try {
+      return await apiOnce(action, body, opt.timeout || (action === 'export' ? 90000 : 40000));
+    } catch (e) {
+      if (!e.net || i >= retry) throw e;
+      await new Promise(r => setTimeout(r, 1500 * (i + 1)));
+    }
+  }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+function toast(msg, kind) {
+  const t = $('toast');
+  t.textContent = msg; t.className = 'show ' + (kind || 'ok');
+  clearTimeout(toast._h); toast._h = setTimeout(() => t.className = '', 3600);
+}
+function pad(v) { return String(v).padStart(2, '0'); }
+function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+
+setInterval(() => {
+  const n = new Date();
+  $('clockTxt').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes()) + ':' + pad(n.getSeconds());
+}, 1000);
+
+/* ════════ 分頁切換 ════════ */
+function switchTab(v) {
+  view = v;
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('viewBoard').classList.toggle('hidden', v !== 'board');
+  $('viewEmp').classList.toggle('hidden', v !== 'emp');
+  $('viewPatch').classList.toggle('hidden', v !== 'patch');
+  $('viewAnn').classList.toggle('hidden', v !== 'ann');
+  $('viewExport').classList.toggle('hidden', v !== 'export');
+  // 自動更新只在看板頁跑，避免打斷編輯
+  const onBoard = v === 'board';
+  ['liveBox', 'autoBtn', 'refreshBtn', 'dateNav'].forEach(id => $(id).classList.toggle('hidden', !onBoard));
+  $('pastBox').classList.toggle('hidden', !onBoard || !data || data.isToday);
+  setAuto(auto);
+  if (v === 'emp' && !emps.length) loadEmps();
+  if (v === 'patch') { loadPatchList(); if (!deptData) loadDepts(); }
+  if (v === 'ann') loadAnns();
+}
+
+/* ════════ 即時看板 ════════ */
+/* 看板載入：
+   ・同時間只跑一個請求；進行中又被要求更新（例如剛改完出勤），等這個結束再補抓一次
+   ・連續失敗時拉長自動更新間隔（30 秒→1 分→2 分…最多 5 分），不要在 Google 忙碌時一直加壓 */
+let boardBusy = false, boardAgain = false, failCount = 0, nextAutoAt = 0;
+
+async function load(showErr) {
+  if (boardBusy) { boardAgain = true; return; }
+  boardBusy = true;
+  try {
+    data = await api('board', { date: boardDate });
+    failCount = 0; nextAutoAt = 0;
+    $('errBox').classList.add('hidden');
+    render();
+    const n = new Date();
+    $('updTxt').textContent = '最後更新 ' + pad(n.getHours()) + ':' + pad(n.getMinutes()) + ':' + pad(n.getSeconds());
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) { boardBusy = false; return logout(e.message); }
+    failCount++;
+    const wait = Math.min(30000 * Math.pow(2, failCount - 1), 300000);
+    nextAutoAt = Date.now() + wait;
+    if (showErr !== false) {
+      $('errBox').textContent = '⚠ ' + e.message + '（' + Math.round(wait / 1000) + ' 秒後自動重試，也可以按「立即更新」）';
+      $('errBox').classList.remove('hidden');
+    }
+  } finally {
+    boardBusy = false;
+  }
+  if (boardAgain) { boardAgain = false; load(showErr); }
+}
+
+/** 自動更新：視窗在背景（切到別的分頁、手機鎖屏）時不抓，回到畫面立刻補一次 */
+function autoTick() {
+  if (document.hidden || Date.now() < nextAutoAt) return;
+  load();
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && token && auto && view === 'board' && (!data || data.isToday)) load(false);
+});
+
+function render() {
+  const d = data, s = d.summary;
+  setPatchBadge(d.patchPending);
+  $('dateTxt').textContent = d.date + '（' + d.weekday + '）';
+  $('boardDate').value = d.dateInput;
+  $('boardDate').max = d.today;
+  boardDate = d.isToday ? '' : d.dateInput;
+  $('todayBtn').classList.toggle('on', d.isToday);
+  $('nextDay').disabled = d.isToday;
+
+  // 看的不是今天就停掉自動更新，並提示目前在看歷史資料
+  $('pastBox').classList.toggle('hidden', d.isToday || view !== 'board');
+  if (!d.isToday) {
+    $('pastBox').innerHTML = '📅 目前檢視的是 <b>' + d.date + '（' + d.weekday +
+      '）</b>的歷史出勤，非即時資料，自動更新已暫停。' +
+      '<button class="chipbtn" id="backToday" style="margin-left:auto">回到今天</button>';
+    $('backToday').onclick = () => { boardDate = ''; load(); };
+  }
+  setAuto(auto);
+
+  const R = d.rule || {};
+  $('ruleTxt').textContent = R.breakStr
+    ? '工時＝下班打卡 − 上班打卡 − 休息 ' + R.breakStr
+    : '工時＝下班打卡 − 上班打卡';
+
+  const set = (id, v) => {
+    const el = $(id);
+    if (el.textContent !== String(v)) {
+      el.textContent = v;
+      el.parentElement.classList.remove('hot');
+      void el.parentElement.offsetWidth;
+      el.parentElement.classList.add('hot');
+    }
+  };
+  set('kTotal', s.total); set('kArr', s.arrived); set('kWork', s.working);
+  set('kOff', s.off); set('kAbs', s.absent); set('kHours', s.hours); set('kBad', s.abnormal);
+
+  const f = $('filters');
+  if (f.dataset.sig !== d.depts.join('|')) {
+    f.dataset.sig = d.depts.join('|');
+    f.innerHTML = ['全部'].concat(d.depts)
+      .map(x => '<button class="chipbtn" data-d="' + esc(x) + '">' + esc(x) + '</button>').join('') +
+      '<input class="txt push" id="kw" placeholder="搜尋姓名／工號" value="' + esc(kw) + '">';
+    f.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { dept = b.dataset.d; render(); });
+    $('kw').oninput = e => { kw = e.target.value.trim(); drawGrid(); };
+  }
+  f.querySelectorAll('[data-d]').forEach(b => b.classList.toggle('on', b.dataset.d === dept));
+
+  drawGrid(); drawFeed(); drawMap(); drawReminders();
+}
+
+function drawReminders() {
+  const list = data.reminders || [];
+  $('rmdPanel').classList.toggle('hidden', !list.length);
+  if (!list.length) return;
+  const read = list.filter(r => r.ackAt).length;
+  $('rmdCnt').textContent = list.length + ' 人　已讀 ' + read;
+  $('rmdBoard').innerHTML = list.map(r =>
+    '<div class="rr"><span class="t">' + esc(r.time) + '</span>' +
+    '<span class="n">' + esc(r.name) + '</span>' +
+    '<span class="m" title="' + esc(r.msg) + '">' + esc(r.msg) + '</span>' +
+    '<span class="s ' + (r.ackAt ? 'ok">已讀 ' + esc(r.ackAt) : 'no">未讀') + '</span></div>').join('');
+}
+
+function drawGrid() {
+  const k = kw.toLowerCase();
+  const rows = data.rows.filter(r =>
+    (dept === '全部' || r.dept === dept) &&
+    (!k || r.name.toLowerCase().includes(k) || r.empId.toLowerCase().includes(k)));
+  const rank = r => r.flags.length ? 0 : r.status === '未打卡' ? 1
+    : r.status === '上班中' ? 2 : 3;
+  rows.sort((a, b) => rank(a) - rank(b) || (a.inTime || '~').localeCompare(b.inTime || '~'));
+
+  $('grid').innerHTML = rows.length ? rows.map(r => {
+    const cls = ['p', r.status === '上班中' ? 's-work' : r.status === '已下班' ? 's-off' : 's-none',
+      r.flags.length ? 'bad' : ''].filter(Boolean).join(' ');
+    const body = r.status === '未打卡'
+      ? '<div class="no">— 尚未打卡 —</div>'
+      : '<div class="tm"><span class="in">上 <b>' + r.inTime + '</b></span>' +
+        (r.outTime ? '<span class="out">下 <b>' + r.outTime +
+          (r.outNextDay ? '<sup>+1</sup>' : '') + '</b></span>' : '') + '</div>' +
+        (r.hours !== '' ? '<div class="hr">工時 <b>' + r.hours + '</b> 小時' +
+          (r.breakMin ? '（已扣休息 ' + r.breakMin + ' 分）' : '') + '</div>' : '');
+    let warn = '';
+    if (r.flags.length) warn += '<div class="warn err">⚠ ' + esc(r.flags.join('、')) + '</div>';
+    if (r.patched) warn += '<div class="warn patch">✎ 含補卡</div>';
+    if (r.hrEdit) warn += '<div class="warn hred">✎ 含人資補登</div>';
+    return '<div class="' + cls + '" data-emp="' + esc(r.empId) + '" title="點選調整出勤">' +
+           '<div class="nm">' + esc(r.name) + '<em>' + esc(r.empId) + '</em></div>' +
+           '<div class="dp"><span>' + esc(r.dept) + '</span>' +
+           (r.sessions > 1 ? '<span class="ses">共 ' + r.sessions + ' 段</span>' : '') + '</div>' +
+           body + warn + '</div>';
+  }).join('') : '<div class="empty">沒有符合條件的人員</div>';
+}
+
+function drawFeed() {
+  const f = data.feed;
+  $('feedCnt').textContent = '今日 ' + f.length + ' 筆';
+  $('feed').innerHTML = f.length ? f.map(x =>
+    '<div class="f' + (x.result !== '正常' && x.result !== '補卡' && x.result !== '人資補登' ? ' bad' : '') + '">' +
+    '<span class="t">' + x.time + '</span>' +
+    '<span class="g ' + (x.type === '上班' ? 'in' : 'out') + '">' + x.type + '</span>' +
+    '<span class="n">' + esc(x.name) + '</span>' +
+    '<span class="d">' + (x.result === '補卡' || x.result === '人資補登' ? '<span class="pt">✎ ' + esc(x.result) + '</span>'
+      : esc(x.loc) + ' ' + x.dist + 'm' + (x.result !== '正常' ? '<br>⚠ ' + esc(x.result) : '')) +
+    '</span></div>').join('')
+    : '<div class="empty">今日尚無打卡</div>';
+  const top = f.length ? f[0].time + f[0].name : '';
+  if (lastFeedTop && top && top !== lastFeedTop) {
+    const el = $('feed').firstElementChild;
+    if (el) { el.style.background = '#16305c'; setTimeout(() => el.style.background = '', 1500); }
+  }
+  lastFeedTop = top;
+}
+
+function drawMap() {
+  const svg = $('map'), L = data.locations[0], pts = data.points;
+  if (!L) { svg.innerHTML = '<text x="150" y="150" fill="#7d8cad" font-size="12" text-anchor="middle">尚未設定打卡地點</text>'; return; }
+  const C = 150, R = 128, rad = Math.PI / 180;
+  const xy = p => [(p.lng - L.lng) * 111320 * Math.cos(L.lat * rad), (p.lat - L.lat) * 110540];
+  let maxM = L.radius * 1.35;
+  pts.forEach(p => { const [dx, dy] = xy(p); maxM = Math.max(maxM, Math.hypot(dx, dy) * 1.12); });
+  const s = R / maxM;
+  let g = '';
+  [0.33, 0.66, 1].forEach(t =>
+    g += '<circle cx="150" cy="150" r="' + (R * t).toFixed(1) + '" fill="none" stroke="#1f2d4d" stroke-width="1"/>');
+  g += '<text x="150" y="' + (C - R + 12) + '" fill="#4a5b80" font-size="9" text-anchor="middle">' + Math.round(maxM) + ' m</text>';
+  g += '<circle cx="150" cy="150" r="' + (L.radius * s).toFixed(1) +
+       '" fill="rgba(47,95,176,.16)" stroke="#2f5fb0" stroke-width="1.4"/>';
+  g += '<circle cx="150" cy="150" r="4" fill="#60a5fa"/><text x="150" y="141" fill="#93c5fd" font-size="9.5" text-anchor="middle">' + esc(L.name) + '</text>';
+  pts.forEach(p => {
+    const [dx, dy] = xy(p);
+    const col = p.result !== '正常' ? '#ef4444' : p.type === '上班' ? '#22c55e' : '#fbbf24';
+    g += '<circle cx="' + (C + dx * s).toFixed(1) + '" cy="' + (C - dy * s).toFixed(1) +
+         '" r="3.4" fill="' + col + '" fill-opacity=".82"><title>' + esc(p.name) + ' ' + p.type + ' ' + p.dist + 'm</title></circle>';
+  });
+  svg.innerHTML = g;
+}
+
+/* ════════ 員工管理 ════════ */
+async function loadEmps() {
+  $('empBody').innerHTML = '<tr><td colspan="7" class="empty">載入中…</td></tr>';
+  try {
+    const r = await api('empList');
+    emps = r.rows; empDepts = r.depts;
+    const sel = $('empDept'), cur = sel.value;
+    sel.innerHTML = ['全部'].concat(empDepts).map(d => '<option>' + esc(d) + '</option>').join('');
+    sel.value = empDepts.includes(cur) || cur === '全部' ? cur : '全部';
+    $('deptList').innerHTML = empDepts.map(d => '<option value="' + esc(d) + '">').join('');
+    $('exDept').innerHTML = sel.innerHTML;
+    drawEmps();
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('empBody').innerHTML = '<tr><td colspan="7" class="empty">載入失敗：' + esc(e.message) + '</td></tr>';
+  }
+}
+
+function drawEmps() {
+  const d = $('empDept').value, k = $('empKw').value.trim().toLowerCase();
+  const showOff = $('showOff').checked, showPin = $('showPin').checked;
+  const rows = emps.filter(e =>
+    (showOff || e.active) && (d === '全部' || e.dept === d) &&
+    (!k || e.name.toLowerCase().includes(k) || e.empId.toLowerCase().includes(k)));
+
+  $('empCnt').textContent = '共 ' + rows.length + ' 人（啟用 ' + emps.filter(e => e.active).length + '）';
+  $('empBody').innerHTML = rows.length ? rows.map(e =>
+    '<tr><td><b>' + esc(e.empId) + '</b></td><td>' + esc(e.name) + '</td><td>' + esc(e.dept) + '</td>' +
+    '<td class="pin">' + (showPin ? esc(e.pin) : '••••') + '</td>' +
+    '<td><span class="badge ' + (e.active ? 'on">啟用' : 'off">停用') + '</span>' +
+    (e.locked ? '<span class="badge lock">已鎖定</span>' : '') + '</td>' +
+    '<td class="num">' + e.punches + '</td><td>' +
+    '<button class="mini" data-act="edit" data-id="' + esc(e.empId) + '">編輯</button>' +
+    (e.locked ? '<button class="mini" data-act="unlock" data-id="' + esc(e.empId) + '">解鎖</button>' : '') +
+    (e.punches === 0 ? '<button class="mini danger" data-act="del" data-id="' + esc(e.empId) + '">刪除</button>' : '') +
+    '</td></tr>').join('') : '<tr><td colspan="7" class="empty">沒有符合條件的員工</td></tr>';
+
+  $('empBody').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const e = emps.find(x => x.empId === b.dataset.id);
+    if (b.dataset.act === 'edit') openModal(e);
+    if (b.dataset.act === 'unlock') doUnlock(e);
+    if (b.dataset.act === 'del') doDelete(e);
+  });
+}
+
+function openModal(e) {
+  editing = e || null;
+  $('mTitle').textContent = e ? '編輯員工' : '新增員工';
+  $('mId').value = e ? e.empId : '';
+  $('mId').disabled = !!(e && e.punches > 0);
+  $('mIdHint').textContent = (e && e.punches > 0)
+    ? '此員工已有 ' + e.punches + ' 筆打卡紀錄，編號不可變更。'
+    : '建立後不建議變更，因為打卡紀錄是用編號對應的。';
+  $('mName').value = e ? e.name : '';
+  $('mDept').value = e ? e.dept : '';
+  $('mPin').value = e ? e.pin : '';
+  $('mActive').value = e ? String(e.active) : 'true';
+  $('mErr').textContent = '';
+  $('modal').classList.remove('hidden');
+  ($('mId').disabled ? $('mName') : $('mId')).focus();
+}
+function closeModal() { $('modal').classList.add('hidden'); editing = null; }
+
+async function saveEmp() {
+  $('mSave').disabled = true; $('mErr').textContent = '';
+  try {
+    const r = await api('empSave', {
+      orig: editing ? editing.empId : '',
+      empId: $('mId').value.trim(), name: $('mName').value.trim(),
+      dept: $('mDept').value.trim(), pin: $('mPin').value.trim(),
+      active: $('mActive').value
+    });
+    closeModal(); toast('✓ ' + r.msg); await loadEmps();
+  } catch (e) {
+    $('mErr').textContent = e.message;
+  } finally { $('mSave').disabled = false; }
+}
+
+async function doUnlock(e) {
+  try { const r = await api('empUnlock', { empId: e.empId }); toast('✓ ' + r.msg); loadEmps(); }
+  catch (x) { toast('✕ ' + x.message, 'bad'); }
+}
+
+async function doDelete(e) {
+  if (!confirm('確定刪除「' + e.name + '（' + e.empId + '）」？\n此員工目前沒有任何打卡紀錄。')) return;
+  try { const r = await api('empDelete', { empId: e.empId }); toast('✓ ' + r.msg); loadEmps(); }
+  catch (x) { toast('✕ ' + x.message, 'bad'); }
+}
+
+/* ════════ 匯出 ════════ */
+function setRange(q) {
+  const n = new Date();
+  let f, t = n;
+  if (q === 'thisMonth') f = new Date(n.getFullYear(), n.getMonth(), 1);
+  else if (q === 'lastMonth') {
+    f = new Date(n.getFullYear(), n.getMonth() - 1, 1);
+    t = new Date(n.getFullYear(), n.getMonth(), 0);
+  } else if (q === '7d') { f = new Date(n); f.setDate(n.getDate() - 6); }
+  else f = n;
+  $('exFrom').value = ymd(f); $('exTo').value = ymd(t);
+}
+
+async function doExport() {
+  $('exBtn').disabled = true; $('dlBtn').disabled = true;
+  $('exEmpty').textContent = '查詢中…'; $('exEmpty').classList.remove('hidden');
+  $('exHead').innerHTML = ''; $('exBody').innerHTML = ''; $('exInfo').classList.add('hidden');
+  try {
+    const r = await api('export', {
+      from: $('exFrom').value, to: $('exTo').value,
+      dept: $('exDept').value, mode: $('exMode').value
+    });
+    exResult = r;
+    if (!r.count) { $('exEmpty').textContent = '這個範圍內沒有資料'; return; }
+    $('exEmpty').classList.add('hidden');
+    $('exHead').innerHTML = '<tr>' + r.header.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr>';
+    $('exBody').innerHTML = r.rows.slice(0, 200).map(row =>
+      '<tr>' + row.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('');
+    $('exInfo').innerHTML = '共 <b>' + r.count + '</b> 列' +
+      (r.count > 200 ? '（畫面只顯示前 200 列，下載的 CSV 是完整資料）' : '') +
+      (r.truncated ? '　⚠ 資料超過 2 萬列已截斷，請縮小日期範圍' : '');
+    $('exInfo').classList.remove('hidden');
+    $('dlBtn').disabled = false;
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('exEmpty').textContent = '查詢失敗：' + e.message;
+  } finally { $('exBtn').disabled = false; }
+}
+
+function download() {
+  if (exResult) OriginalBridge.download(exResult).catch(e => toast('✕ ' + e.message, 'bad'));
+}
+
+/* ════════ 公告 ════════
+   人資打中文，越南文與英文由後端自動翻譯；需要已讀的公告可以看到誰讀了、誰沒讀。 */
+let annData = null, annEdit = null;
+
+async function loadAnns() {
+  $('annBody').innerHTML = '<tr><td colspan="6" class="empty">載入中…</td></tr>';
+  try {
+    annData = await api('adminAnnList');
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('annBody').innerHTML = '<tr><td colspan="6" class="empty">載入失敗：' + esc(e.message) + '</td></tr>';
+    return;
+  }
+  drawAnns();
+}
+
+function drawAnns() {
+  const showOff = $('annShowOff').checked;
+  const rows = annData.rows.filter(a => showOff || (a.active && a.showing));
+  const live = annData.rows.filter(a => a.active && a.showing).length;
+  $('annCnt').textContent = '共 ' + annData.rows.length + ' 則　・　目前顯示中 ' + live + ' 則';
+
+  $('annBody').innerHTML = rows.length ? rows.map(a => {
+    const pct = a.targets ? Math.round(a.read / a.targets * 100) : 0;
+    const readCell = a.needAck
+      ? '<b>' + a.read + '</b> / ' + a.targets +
+        '<div class="bar2"><i style="width:' + pct + '%"></i></div>' +
+        (a.targets - a.read > 0 ? '<div class="sub">未讀 ' + (a.targets - a.read) + ' 人</div>' : '')
+      : '<span class="sub">不需已讀</span>';
+    const state = !a.active ? '<span class="pst withdrawn">停用</span>'
+      : a.showing ? '<span class="pst approved">顯示中</span>'
+                  : '<span class="pst withdrawn">未開始／已結束</span>';
+    return '<tr class="' + (a.active ? '' : 'voided') + '">' +
+      '<td class="wrap"><div class="annt">' + esc(a.title) + '</div>' +
+        '<div class="annb">' + esc(a.body.length > 60 ? a.body.slice(0, 60) + '…' : a.body) + '</div></td>' +
+      '<td>' + esc(a.from || '不限') + '<div class="sub">～ ' + esc(a.to || '不限') + '</div></td>' +
+      '<td>' + esc(a.depts) + '<div class="sub">' + a.targets + ' 人</div></td>' +
+      '<td>' + readCell + '</td>' +
+      '<td>' + state + '</td>' +
+      '<td><button class="mini" data-ae2="' + esc(a.id) + '">編輯</button>' +
+        (a.needAck ? '<button class="mini" data-ar="' + esc(a.id) + '">已讀名單</button>' : '') +
+        '<button class="mini' + (a.active ? ' danger' : '') + '" data-at2="' + esc(a.id) + '">' +
+        (a.active ? '停用' : '啟用') + '</button></td></tr>';
+  }).join('') : '<tr><td colspan="6" class="empty">目前沒有公告，按「＋ 新增公告」建立</td></tr>';
+
+  $('annBody').querySelectorAll('[data-ae2]').forEach(b => b.onclick = () => openAnn(b.dataset.ae2));
+  $('annBody').querySelectorAll('[data-ar]').forEach(b => b.onclick = () => openReaders(b.dataset.ar));
+  $('annBody').querySelectorAll('[data-at2]').forEach(b => b.onclick = () => toggleAnn(b.dataset.at2));
+}
+
+function openAnn(id) {
+  annEdit = id ? annData.rows.find(a => a.id === id) : null;
+  const a = annEdit || { title: '', body: '', from: '', to: '', depts: '全部', needAck: true, active: true,
+                         titleVi: '', bodyVi: '', titleEn: '', bodyEn: '' };
+  $('anTitle').textContent = annEdit ? '編輯公告' : '新增公告';
+  $('anT').value = a.title;
+  $('anB').value = a.body;
+  $('anFrom').value = (a.from || '').replace(/\//g, '-');
+  $('anTo').value = (a.to || '').replace(/\//g, '-');
+  $('anAck').checked = a.needAck;
+  $('anActive').checked = a.active;
+  $('anTVi').value = a.titleVi || ''; $('anBVi').value = a.bodyVi || '';
+  $('anTEn').value = a.titleEn || ''; $('anBEn').value = a.bodyEn || '';
+  $('anTrBox').classList.toggle('hidden', !(a.titleVi || a.bodyVi || a.titleEn || a.bodyEn));
+  $('anErr').textContent = '';
+
+  const want = (a.depts || '全部').split(/[,，、]/).map(x => x.trim());
+  $('anDepts').innerHTML = ['全部'].concat(annData.depts)
+    .map(d => '<option value="' + esc(d) + '"' + (want.includes(d) ? ' selected' : '') + '>' + esc(d) + '</option>').join('');
+  $('amodalAnn').classList.remove('hidden');
+  $('anT').focus();
+}
+
+function closeAnn() { $('amodalAnn').classList.add('hidden'); annEdit = null; }
+
+async function saveAnn() {
+  const picked = [...$('anDepts').selectedOptions].map(o => o.value);
+  const depts = (!picked.length || picked.includes('全部')) ? '全部' : picked.join('、');
+  const body = {
+    id: annEdit ? annEdit.id : '', title: $('anT').value.trim(), body: $('anB').value.trim(),
+    from: $('anFrom').value, to: $('anTo').value, depts: depts,
+    needAck: $('anAck').checked, active: $('anActive').checked,
+    titleVi: $('anTVi').value.trim(), bodyVi: $('anBVi').value.trim(),
+    titleEn: $('anTEn').value.trim(), bodyEn: $('anBEn').value.trim()
+  };
+  if (!body.title || !body.body) { $('anErr').textContent = '標題與內容都要填寫'; return; }
+  $('anSave').disabled = true;
+  try {
+    await api('adminAnnSave', body);
+    closeAnn();
+    toast('✓ ' + (annEdit ? '已更新公告' : '已新增公告'));
+    loadAnns();
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('anErr').textContent = e.message;
+  } finally {
+    $('anSave').disabled = false;
+  }
+}
+
+async function toggleAnn(id) {
+  const a = annData.rows.find(x => x.id === id);
+  if (!a) return;
+  if (a.active && !confirm('停用「' + a.title + '」？員工就不會再看到這則公告。')) return;
+  try {
+    await api('adminAnnSave', Object.assign({}, a, { active: !a.active }));
+    toast('✓ 已' + (a.active ? '停用' : '啟用'));
+    loadAnns();
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    toast('✕ ' + e.message, 'bad');
+  }
+}
+
+async function openReaders(id) {
+  $('rmodal').classList.remove('hidden');
+  $('rmTitle').textContent = '已讀名單';
+  $('rmSum').textContent = '載入中…';
+  $('rmRead').innerHTML = ''; $('rmUnread').innerHTML = '';
+  try {
+    const r = await api('adminAnnReaders', { id: id });
+    const total = r.read.length + r.unread.length;
+    $('rmTitle').textContent = r.title;
+    $('rmSum').innerHTML = '對象 <b>' + total + '</b> 人　・　已讀 <b>' + r.read.length + '</b> 人　・　未讀 <b>' +
+      r.unread.length + '</b> 人　（' + (total ? Math.round(r.read.length / total * 100) : 0) + '%）';
+    $('rmReadCnt').textContent = r.read.length;
+    $('rmUnreadCnt').textContent = r.unread.length;
+    $('rmRead').innerHTML = r.read.length ? r.read.map(x =>
+      '<div class="rr2"><b>' + esc(x.name) + '</b><span class="d">' + esc(x.dept) + '</span>' +
+      '<span class="t">' + esc(x.at) + '</span></div>').join('') : '<div class="empty">還沒有人按已閱讀</div>';
+    $('rmUnread').innerHTML = r.unread.length ? r.unread.map(x =>
+      '<div class="rr2"><b>' + esc(x.name) + '</b><span class="d">' + esc(x.dept) + '</span>' +
+      '<span class="t">' + esc(x.empId) + '</span></div>').join('') : '<div class="empty">全部都讀過了 🎉</div>';
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('rmSum').textContent = '載入失敗：' + e.message;
+  }
+}
+
+function closeReaders() { $('rmodal').classList.add('hidden'); }
+
+/* ════════ 出勤調整（點人員卡） ════════
+   原始紀錄不刪不改：修改＝後端作廢舊的＋新增一筆「人資補登」，作廢＝標示「人資作廢」。 */
+let aEmp = '', aData = null, aType = '上班', aEdit = null, aBusy = false;
+
+function openDay(empId) {
+  const r = data && data.rows.find(x => x.empId === empId);
+  aEmp = empId; aData = null;
+  $('aTitle').textContent = r ? r.name + '　' + r.empId : empId;
+  $('aHours').textContent = '';
+  $('aList').innerHTML = '<div class="empty">載入中…</div>';
+  $('amodal').classList.remove('hidden');
+  resetAForm();
+  loadDay(data ? data.dateInput : ymd(new Date()));
+}
+
+function closeA() {
+  $('amodal').classList.add('hidden');
+  aEmp = ''; aData = null; aEdit = null;
+}
+
+async function loadDay(dateInput) {
+  const emp = aEmp;
+  $('aDate').value = dateInput;
+  $('aList').innerHTML = '<div class="empty">載入中…</div>';
+  try {
+    const r = await api('adminDay', { empId: emp, date: dateInput });
+    if (emp !== aEmp) return;                      // 等待期間已關閉或換人
+    setDay(r);
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('aList').innerHTML = '<div class="empty">載入失敗：' + esc(e.message) + '</div>';
+  }
+}
+
+function setDay(r) {
+  aData = r;
+  $('aTitle').textContent = r.name + '　' + r.empId + '　' + r.dept;
+  $('aDate').value = r.dateInput;
+  $('aDate').max = r.today;
+  $('aNext').disabled = r.dateInput >= r.today;
+  const live = r.rows.filter(x => !x.voided);
+  $('aHours').innerHTML = r.hours !== ''
+    ? '工時 <b style="color:var(--ink)">' + r.hours + '</b> 小時' + (r.breakMin ? '（已扣休息 ' + r.breakMin + ' 分）' : '')
+    : live.length ? '<span style="color:var(--late)">缺上班或下班卡，工時無法計算</span>' : '';
+  resetAForm();
+}
+
+function drawDay() {
+  const r = aData;
+  if (!r) return;
+  if (!r.rows.length) {
+    $('aList').innerHTML = '<div class="empty">' + esc(r.date) + '（' + esc(r.weekday) + '）沒有打卡紀錄，可在下方直接新增</div>';
+    return;
+  }
+  $('aList').innerHTML = r.rows.map((x, i) => {
+    let src;
+    if (x.voided) src = '已作廢（' + esc(x.result) + '）';
+    else if (x.result === '補卡') src = '<span class="pt">✎ 補卡</span> ' + esc(x.patchId);
+    else if (x.result === '人資補登') src = '<span class="hr">✎ 人資補登</span>' + (x.hrNote ? '：' + esc(x.hrNote) : '');
+    else src = esc(x.loc) + ' ' + esc(x.dist) + 'm' + (x.acc !== '' ? '　±' + esc(x.acc) : '') +
+               (x.result !== '正常' ? '　<span class="bd">⚠ ' + esc(x.result) + '</span>' : '');
+    const otherDay = x.date !== r.date ? '<small>' + esc(x.date.slice(5)) + '</small>' : '';
+    const ops = x.voided ? '' :
+      '<button class="mini" data-ae="' + i + '">修改</button><button class="mini danger" data-av="' + i + '">作廢</button>';
+    return '<div class="arow' + (x.voided ? ' voided' : '') + (aEdit && aEdit.row === x.row ? ' editing' : '') + '">' +
+      '<span class="g ' + (x.type === '上班' ? 'in' : 'out') + '">' + esc(x.type) + '</span>' +
+      '<span class="t">' + esc(x.time.slice(0, 5)) + otherDay + '</span>' +
+      '<span class="src">' + src + '</span><span class="ops">' + ops + '</span></div>';
+  }).join('');
+  $('aList').querySelectorAll('[data-ae]').forEach(b => b.onclick = () => startEdit(Number(b.dataset.ae)));
+  $('aList').querySelectorAll('[data-av]').forEach(b => b.onclick = () => voidPunch(Number(b.dataset.av)));
+}
+
+function setAType(t) {
+  aType = t;
+  document.querySelectorAll('[data-at]').forEach(b => b.classList.toggle('on', b.dataset.at === t));
+}
+
+function resetAForm() {
+  aEdit = null;
+  const live = aData ? aData.rows.filter(x => !x.voided) : [];
+  // 有上班卡但還沒下班卡時，預設幫忙選「下班」
+  setAType(live.some(x => x.type === '上班') && !live.some(x => x.type === '下班') ? '下班' : '上班');
+  $('aFDate').value = aData ? aData.dateInput : (data ? data.dateInput : ymd(new Date()));
+  $('aFDate').max = aData ? aData.today : ymd(new Date());
+  $('aFTime').value = '';
+  $('aReason').value = '';
+  $('aErr').textContent = '';
+  $('aFormTitle').textContent = '＋ 新增打卡';
+  $('aSave').textContent = '新增打卡';
+  $('aCancelEdit').classList.add('hidden');
+  drawDay();
+}
+
+function startEdit(i) {
+  const x = aData.rows[i];
+  aEdit = x;
+  setAType(x.type);
+  $('aFDate').value = x.date.replace(/\//g, '-');
+  $('aFTime').value = x.time.slice(0, 5);
+  $('aReason').value = '';
+  $('aErr').textContent = '';
+  $('aFormTitle').textContent = '✎ 修改 ' + x.date.slice(5) + ' ' + x.time.slice(0, 5) + ' 的' + x.type + '卡' +
+    (x.result === '補卡' ? '（補卡申請單會一併作廢）' : '');
+  $('aSave').textContent = '儲存修改';
+  $('aCancelEdit').classList.remove('hidden');
+  drawDay();
+  $('aFTime').focus();
+}
+
+async function saveA() {
+  if (aBusy || !aData) return;
+  const body = {
+    empId: aData.empId, type: aType, date: $('aFDate').value, time: $('aFTime').value,
+    reason: $('aReason').value.trim(), view: aData.dateInput
+  };
+  const err = m => { $('aErr').textContent = m; };
+  if (!body.date || !body.time) return err('請填寫日期與時間');
+  if (body.reason.length < 2) return err('請填寫原因（會留在安全紀錄）');
+  if (new Date(body.date + 'T' + body.time + ':00') > new Date()) return err('打卡時間不能晚於現在');
+  const editing = aEdit;
+  if (editing) Object.assign(body, { id: editing.id });
+
+  aBusy = true; $('aSave').disabled = true; err('');
+  try {
+    const r = await api(editing ? 'adminPunchEdit' : 'adminPunchAdd', body);
+    setDay(r);
+    toast('✓ 已' + (editing ? '修改為' : '新增') + ' ' + body.date.slice(5).replace('-', '/') + ' ' + body.time + ' ' + body.type + '卡');
+    load(false);                                    // 看板跟著更新
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    err(e.message);
+  } finally {
+    aBusy = false; $('aSave').disabled = false;
+  }
+}
+
+async function voidPunch(i) {
+  if (aBusy || !aData) return;
+  const x = aData.rows[i];
+  const reason = prompt('作廢 ' + x.date.slice(5) + ' ' + x.time.slice(0, 5) + ' 的' + x.type + '卡' +
+    (x.result === '補卡' ? '\n（補卡申請單會一併作廢）' : '') + '\n\n請輸入作廢原因：');
+  if (reason === null) return;
+  if (reason.trim().length < 2) return toast('✕ 請填寫作廢原因', 'bad');
+  aBusy = true;
+  try {
+    const r = await api('adminPunchVoid', { empId: aData.empId, id: x.id, reason: reason.trim(), view: aData.dateInput });
+    setDay(r);
+    toast('✓ 已作廢 ' + x.time.slice(0, 5) + ' ' + x.type + '卡');
+    load(false);
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    toast('✕ ' + e.message, 'bad');
+  } finally {
+    aBusy = false;
+  }
+}
+
+function shiftADay(n) {
+  if (!aData) return;
+  const d = new Date(aData.dateInput + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  if (ymd(d) > aData.today) return;
+  loadDay(ymd(d));
+}
+
+/* ════════ 自動更新 / 登入登出 ════════ */
+function setAuto(on) {
+  auto = on;
+  const live = on && view === 'board' && (!data || data.isToday);
+  $('autoBtn').classList.toggle('on', on);
+  $('autoBtn').textContent = on ? '自動更新 30 秒' : '自動更新 已關閉';
+  $('autoBtn').disabled = !!(data && !data.isToday);
+  clearInterval(timer);
+  if (live) timer = setInterval(autoTick, 30000);
+}
+
+/** 依目前檢視日期前後移動一天 */
+function shiftDay(n) {
+  const base = data ? data.dateInput : new Date().toISOString().slice(0, 10);
+  const d = new Date(base + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  if (data && ymd(d) > data.today) return;
+  boardDate = ymd(d); load();
+}
+
+async function login() {
+  const pw = $('pw').value.trim();
+  if (!pw) return;
+  $('loginBtn').disabled = true; $('loginErr').textContent = '';
+  try {
+    const d = await api('adminLogin', { pw });
+    token = d.token; data = d;
+    localStorage.setItem(LS, token);
+    enter();
+  } catch (e) { $('loginErr').textContent = e.message; }
+  finally { $('loginBtn').disabled = false; }
+}
+
+/* ════════ 補卡簽核 ════════ */
+function setPatchBadge(n) {
+  n = Number(n) || 0;
+  $('patchTabCnt').textContent = n;
+  $('patchTabCnt').classList.toggle('hidden', !n);
+}
+
+async function loadPatchList() {
+  $('pBody').innerHTML = '<tr><td colspan="9" class="empty">載入中…</td></tr>';
+  try {
+    patchData = await api('adminPatchList', {
+      status: $('pStatus').value, dept: $('pDept').value,
+      from: $('pFrom').value, to: $('pTo').value, kw: $('pKw').value.trim()
+    });
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('pBody').innerHTML = '<tr><td colspan="9" class="empty">載入失敗：' + esc(e.message) + '</td></tr>';
+    return;
+  }
+  const sel = $('pDept'), cur = sel.value;
+  sel.innerHTML = ['全部'].concat(patchData.depts).map(d => '<option>' + esc(d) + '</option>').join('');
+  sel.value = patchData.depts.includes(cur) ? cur : '全部';
+  setPatchBadge(patchData.pendingCount);
+  drawPatchList();
+}
+
+function drawPatchList() {
+  const rows = patchData.rows;
+  $('patchCnt').textContent = '共 ' + rows.length + ' 筆　・　全部待審 ' + patchData.pendingCount +
+                              '　・　每月上限 ' + patchData.limit + ' 次';
+  $('pBody').innerHTML = rows.length ? rows.map(x => {
+    let sign = '<span class="pst ' + (PST[x.status] || '') + '">' + esc(x.status) + '</span>';
+    if (x.status === '待審' && x.toHr) sign += ' <span class="tohr">送人資</span>';
+    if (x.status !== '待審' && x.signer) sign += '<div class="sub">' + esc(x.signer) + '　' + esc(x.signedAt) + '</div>';
+    if (x.comment) sign += '<div class="sub">意見：' + esc(x.comment) + '</div>';
+    if (x.status === '作廢') sign += '<div class="sub bad">作廢：' + esc(x.voidReason) + '（' + esc(x.voidAt) + '）</div>';
+    let act = '';
+    if (x.status === '待審') act = '<button class="mini" data-pd="' + esc(x.id) + '">代簽</button>';
+    else if (x.status === '核准') act = '<button class="mini danger" data-pv="' + esc(x.id) + '">作廢</button>';
+    return '<tr class="' + (x.status === '作廢' ? 'voided' : '') + '">' +
+      '<td>' + esc(x.appliedAt) + '<div class="sub">' + esc(x.id) + '</div></td>' +
+      '<td><b>' + esc(x.name) + '</b><div class="sub">' + esc(x.empId) + '</div></td>' +
+      '<td>' + esc(x.dept) + '</td>' +
+      '<td><span class="g ' + (x.type === '上班' ? 'in' : 'out') + '">' + esc(x.type) + '</span> ' +
+        esc(x.date) + ' <b>' + esc(x.time) + '</b></td>' +
+      '<td class="wrap">' + esc(x.reason) + '</td>' +
+      '<td class="num">' + (x.overLimit ? '<span class="overx" title="超過每月上限">' + x.count + ' ⚠</span>' : x.count) + '</td>' +
+      '<td>' + (x.approver ? esc(x.approver) : '<span class="tohr">人資</span>') + '</td>' +
+      '<td>' + sign + '</td><td>' + act + '</td></tr>';
+  }).join('') : '<tr><td colspan="9" class="empty">沒有符合條件的補卡申請</td></tr>';
+
+  $('pBody').querySelectorAll('[data-pd]').forEach(b => b.onclick = () => openPM('decide', b.dataset.pd));
+  $('pBody').querySelectorAll('[data-pv]').forEach(b => b.onclick = () => openPM('void', b.dataset.pv));
+}
+
+function openPM(mode, id) {
+  pmTarget = patchData.rows.find(x => x.id === id);
+  if (!pmTarget) return;
+  const x = pmTarget;
+  $('pmTitle').textContent = mode === 'void' ? '作廢已核准的補卡' : '人資代簽補卡';
+  $('pmInfo').innerHTML =
+    '<b>' + esc(x.name) + '（' + esc(x.empId) + '）</b>　' + esc(x.dept) + '<br>' +
+    '補卡：' + esc(x.date) + ' ' + esc(x.time) + '　' + esc(x.type) + '<br>' +
+    '原因：' + esc(x.reason) + '<br>' +
+    '當月第 ' + x.count + ' 次' + (x.overLimit ? '　<span class="overx">⚠ 超過每月上限 ' + patchData.limit + ' 次</span>' : '') +
+    (mode === 'void' ? '<br>簽核：' + esc(x.signer) + '　' + esc(x.signedAt) : '');
+  $('pmLabel').textContent = mode === 'void' ? '作廢原因（必填）' : '簽核意見';
+  $('pmHint').textContent = mode === 'void'
+    ? '作廢後這筆補卡會從工時、看板、報表中排除，申請單與打卡紀錄都保留原樣供稽核。'
+    : '核准可不填；駁回請填寫原因，員工在 App 裡看得到。';
+  $('pmText').value = '';
+  $('pmErr').textContent = '';
+  $('pmActs').innerHTML = mode === 'void'
+    ? '<button class="chipbtn" data-pa="cancel" style="flex:none">取消</button>' +
+      '<button class="dangerbtn" data-pa="void" style="flex:1">確認作廢</button>'
+    : '<button class="chipbtn" data-pa="cancel" style="flex:none">取消</button>' +
+      '<button class="dangerbtn" data-pa="reject">駁回</button>' +
+      '<button class="primary" data-pa="approve" style="flex:1">代簽核准</button>';
+  $('pmActs').querySelectorAll('[data-pa]').forEach(b => b.onclick = () =>
+    b.dataset.pa === 'cancel' ? closePM() : pmSubmit(b.dataset.pa));
+  $('pmodal').classList.remove('hidden');
+  $('pmText').focus();
+}
+
+function closePM() { $('pmodal').classList.add('hidden'); pmTarget = null; }
+
+async function pmSubmit(action) {
+  if (!pmTarget) return;
+  const text = $('pmText').value.trim();
+  if (action === 'void' && !text) { $('pmErr').textContent = '作廢請填寫原因'; return; }
+  if (action === 'reject' && !text) { $('pmErr').textContent = '駁回請填寫原因'; return; }
+  const btns = $('pmActs').querySelectorAll('button');
+  btns.forEach(b => b.disabled = true);
+  try {
+    if (action === 'void') await api('adminPatchVoid', { id: pmTarget.id, reason: text });
+    else await api('adminPatchDecide', { id: pmTarget.id, decision: action, comment: text });
+    closePM();
+    toast('✓ ' + (action === 'void' ? '已作廢' : action === 'approve' ? '已代簽核准' : '已駁回'));
+    loadPatchList();
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('pmErr').textContent = e.message;
+  } finally {
+    btns.forEach(b => b.disabled = false);
+  }
+}
+
+async function loadDepts() {
+  $('dBody').innerHTML = '<tr><td colspan="4" class="empty">載入中…</td></tr>';
+  try {
+    deptData = await api('adminDeptList');
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    $('dBody').innerHTML = '<tr><td colspan="4" class="empty">載入失敗：' + esc(e.message) + '</td></tr>';
+    return;
+  }
+  drawDepts();
+}
+
+function drawDepts() {
+  const unset = deptData.rows.filter(r => !r.approverName).length;
+  $('deptHint').innerHTML = unset ? '<span class="overx">' + unset + ' 個部門未設定（送人資）</span>' : '全部部門都已設定';
+  $('dBody').innerHTML = deptData.rows.length ? deptData.rows.map(r => {
+    // 同部門的人排前面，方便挑主管
+    const list = deptData.employees.slice().sort((a, b) =>
+      (a.dept === r.dept ? 0 : 1) - (b.dept === r.dept ? 0 : 1) || (a.empId < b.empId ? -1 : 1));
+    const opts = '<option value="">（未設定，送人資）</option>' + list.map(e =>
+      '<option value="' + esc(e.empId) + '"' + (r.empId && e.empId.toUpperCase() === r.empId.toUpperCase() ? ' selected' : '') + '>' +
+      esc(e.name + '（' + e.empId + '）・' + e.dept) + '</option>').join('');
+    return '<tr><td><b>' + esc(r.dept) + '</b></td><td class="num">' + r.headcount + '</td>' +
+      '<td><select class="txt" data-dd="' + esc(r.dept) + '">' + opts + '</select>' +
+        (r.invalid ? '<div class="sub bad">原設定「' + esc(r.empId) + '」查無此人或已停用，請重新選擇</div>' : '') + '</td>' +
+      '<td><input class="txt" type="email" data-de="' + esc(r.dept) + '" value="' + esc(r.email) + '" placeholder="主管信箱"></td></tr>';
+  }).join('') : '<tr><td colspan="4" class="empty">員工分頁還沒有任何部門</td></tr>';
+}
+
+async function saveDepts() {
+  const rows = [...$('dBody').querySelectorAll('select[data-dd]')].map(sel => ({
+    dept: sel.dataset.dd,
+    empId: sel.value,
+    email: ($('dBody').querySelector('input[data-de="' + CSS.escape(sel.dataset.dd) + '"]') || {}).value || ''
+  }));
+  $('dSave').disabled = true;
+  try {
+    const r = await api('adminDeptSave', { rows: rows });
+    toast('✓ ' + r.msg);
+    await loadDepts();
+    loadPatchList();          // 主管換了，清單上的「簽核主管」欄要跟著更新
+  } catch (e) {
+    if (/失效|密碼/.test(e.message)) return logout(e.message);
+    toast('✕ ' + e.message, 'bad');
+  } finally {
+    $('dSave').disabled = false;
+  }
+}
+
+function enter() {
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  setRange('thisMonth');
+  if (data) render();
+  switchTab('board');
+  load();
+}
+
+function logout(msg) {
+  OriginalBridge.clear();
+  clearInterval(timer);
+  token = null; data = null; emps = []; exResult = null; boardDate = '';
+  patchData = null; deptData = null; annData = null; closePM(); closeA(); closeAnn(); closeReaders();
+  localStorage.removeItem(LS);
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('pw').value = '';
+  $('loginErr').textContent = msg || '';
+}
+
+/* ════════ 綁定 ════════ */
+$('loginBtn').onclick = login;
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+$('refreshBtn').onclick = () => load();
+$('autoBtn').onclick = () => setAuto(!auto);
+$('outBtn').onclick = () => { if (confirm('確定登出戰情室？')) logout(); };
+$('tvBtn').onclick = () => {
+  document.body.classList.toggle('tv');
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+};
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.v));
+
+$('addBtn').onclick = () => openModal(null);
+['empDept', 'empKw', 'showOff', 'showPin'].forEach(id => {
+  $(id).addEventListener(id === 'empKw' ? 'input' : 'change', drawEmps);
+});
+$('mCancel').onclick = closeModal;
+$('mSave').onclick = saveEmp;
+$('mRand').onclick = () => { $('mPin').value = String(Math.floor(1000 + Math.random() * 9000)); };
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+$('pmodal').addEventListener('click', e => { if (e.target.id === 'pmodal') closePM(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closePM(); closeA(); closeAnn(); closeReaders(); }
+});
+
+// 出勤調整：人員卡每 30 秒會重畫，所以把點擊綁在外層容器
+$('grid').addEventListener('click', e => {
+  const card = e.target.closest('[data-emp]');
+  if (card) openDay(card.dataset.emp);
+});
+$('amodal').addEventListener('click', e => { if (e.target.id === 'amodal') closeA(); });
+$('aClose').onclick = closeA;
+$('aPrev').onclick = () => shiftADay(-1);
+$('aNext').onclick = () => shiftADay(1);
+$('aDate').onchange = () => { if ($('aDate').value) loadDay($('aDate').value); };
+document.querySelectorAll('[data-at]').forEach(b => b.onclick = () => setAType(b.dataset.at));
+$('aChips').querySelectorAll('button').forEach(b => b.onclick = () => { $('aReason').value = b.textContent; });
+$('aSave').onclick = saveA;
+$('aCancelEdit').onclick = resetAForm;
+
+// 公告
+$('annNew').onclick = () => openAnn('');
+$('annShowOff').onchange = () => { if (annData) drawAnns(); };
+$('anCancel').onclick = closeAnn;
+$('anClose').onclick = closeAnn;
+$('anSave').onclick = saveAnn;
+$('anTrToggle').onclick = () => {
+  const box = $('anTrBox'), show = box.classList.contains('hidden');
+  box.classList.toggle('hidden', !show);
+  $('anTrToggle').textContent = (show ? '▾' : '▸') + ' 自行填寫越南文／英文（選填）';
+};
+$('rmClose').onclick = closeReaders;
+$('amodalAnn').addEventListener('click', e => { if (e.target.id === 'amodalAnn') closeAnn(); });
+$('rmodal').addEventListener('click', e => { if (e.target.id === 'rmodal') closeReaders(); });
+
+$('pBtn').onclick = loadPatchList;
+['pStatus', 'pDept'].forEach(id => $(id).addEventListener('change', loadPatchList));
+$('pKw').addEventListener('keydown', e => { if (e.key === 'Enter') loadPatchList(); });
+$('dSave').onclick = saveDepts;
+
+$('prevDay').onclick = () => shiftDay(-1);
+$('nextDay').onclick = () => shiftDay(1);
+$('todayBtn').onclick = () => { boardDate = ''; load(); };
+$('boardDate').onchange = () => { boardDate = $('boardDate').value; load(); };
+
+$('exBtn').onclick = doExport;
+$('dlBtn').onclick = download;
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { setRange(b.dataset.q); doExport(); });
+
+/* ════════ 安裝成 App ════════
+   Android／電腦版 Chrome、Edge：瀏覽器會發出 beforeinstallprompt，按鈕直接跳安裝視窗。
+   iPhone／iPad：沒有安裝事件，只能從 Safari「分享 → 加入主畫面」，所以改顯示說明。 */
+let installEvt = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function paintInstall() {
+  const app = isStandalone();
+  $('instBox').classList.toggle('hidden', app || !(installEvt || isIOS));
+  $('instBtn').classList.toggle('hidden', !installEvt);
+  $('instIos').classList.toggle('hidden', !isIOS || !!installEvt);
+  $('instChip').classList.toggle('hidden', app || !installEvt);
+}
+
+async function doInstall() {
+  if (!installEvt) return;
+  installEvt.prompt();
+  try { await installEvt.userChoice; } catch (e) { /* 使用者關掉視窗 */ }
+  installEvt = null;
+  paintInstall();
+}
+
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; paintInstall(); });
+addEventListener('appinstalled', () => {
+  installEvt = null; paintInstall();
+  toast('✓ 已安裝「戰情室」，之後可從主畫面或桌面開啟');
+});
+$('instBtn').onclick = doInstall;
+$('instChip').onclick = doInstall;
+paintInstall();
+
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
+token = localStorage.getItem(LS);
+if (token) { enter(); } else { $('login').classList.remove('hidden'); $('pw').focus(); }
+</script>
+</body>
+</html>
