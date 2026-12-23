@@ -1359,11 +1359,11 @@ function closeConfirm() {
 
 /* ─── 打卡 ─── */
 async function punch(type) {
-  if (busy || !pos || !near) return;
+  if (busy) return;
   const before = todayRows.filter(r => r.type === type).length;
-  busy = true; refreshButtons();
+  busy = true; refreshButtons(); loading(true, t('loading.locate'));
   try {
-    const fresh = pos;
+    const fresh = await freshPosition();
     pos = fresh; render();
     loading(true, t('loading.send'));
     const r = await api('punch', authBody({ type: type, lat: fresh.lat, lng: fresh.lng, acc: fresh.acc, device: deviceId() }),
