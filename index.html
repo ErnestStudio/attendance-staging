@@ -1022,18 +1022,60 @@ function tick() {
 }
 
 /* ─── 定位 ─── */
+const positionMaxAgeMs = 10000;
+let foregroundSince = Date.now();
+let positionExpiryTimer;
+
+function positionIsFresh() {
+  if (!pos || document.visibilityState !== 'visible') return false;
+  const age = Date.now() - pos.timestamp;
+  return pos.timestamp >= foregroundSince && age >= 0 && age <= positionMaxAgeMs;
+}
+
+function invalidateWatchedPosition() {
+  clearTimeout(positionExpiryTimer);
+  pos = null;
+  near = null;
+  if (auth) gpsState('', 'gps.locating', null, '', null);
+  refreshButtons();
+}
+
+function resetForegroundPosition() {
+  if (!auth) return;
+  foregroundSince = Date.now();
+  invalidateWatchedPosition();
+}
+
+document.addEventListener('visibilitychange', resetForegroundPosition);
+window.addEventListener('pageshow', event => {
+  if (event.persisted) resetForegroundPosition();
+});
+
+function updateWatchedPosition(p) {
+  if (!auth || document.visibilityState !== 'visible') return;
+  const age = Date.now() - p.timestamp;
+  if (!Number.isFinite(age) || p.timestamp < foregroundSince || age < 0 ||
+      age > positionMaxAgeMs || (pos && p.timestamp < pos.timestamp)) return;
+  clearTimeout(positionExpiryTimer);
+  pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, timestamp: p.timestamp };
+  positionExpiryTimer = setTimeout(invalidateWatchedPosition, positionMaxAgeMs - age + 1);
+  render();
+}
+
 function startWatch() {
+  resetForegroundPosition();
   gpsState('', 'gps.locating', null, 'gps.locatingSub', null);
   if (!navigator.geolocation) return gpsState('bad', 'gps.noSupport', null, 'gps.noSupportSub', null);
   if (!window.isSecureContext) return gpsState('bad', 'gps.noHttps', null, 'gps.noHttpsSub', null);
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = navigator.geolocation.watchPosition(
-    p => { pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; render(); },
+    updateWatchedPosition,
     err => gpsError(err),
     { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }
   );
 }
 function gpsError(err) {
+  clearTimeout(positionExpiryTimer);
   pos = null;
   if (err.code === 1) gpsState('bad', 'gps.denied', null, 'gps.deniedSub', null);
   else if (err.code === 3) gpsState('warn', 'gps.timeout', null, 'gps.timeoutSub', null);
@@ -1096,10 +1138,11 @@ function render() {
 
 function refreshButtons() {
   const limit = near ? near.radius + (cfg.tolerance || 0) : 0;
-  const can = !busy && !!pos && !!near && pos.acc <= cfg.accuracyLimit &&
+  const can = !busy && positionIsFresh() && !!near && pos.acc <= cfg.accuracyLimit &&
               (near.dist <= limit || cfg.allowOutside);
   $('btnIn').disabled = !can;
   $('btnOut').disabled = !can;
+  return can;
 }
 
 /** 打卡當下重新抓一次「新鮮」座標，不吃快取 */
@@ -1360,10 +1403,12 @@ function closeConfirm() {
 /* ─── 打卡 ─── */
 async function punch(type) {
   if (busy) return;
+  if (pos && !positionIsFresh()) invalidateWatchedPosition();
+  if (!refreshButtons()) return;
   const before = todayRows.filter(r => r.type === type).length;
-  busy = true; refreshButtons(); loading(true, t('loading.locate'));
+  busy = true; refreshButtons();
   try {
-    const fresh = await freshPosition();
+    const fresh = pos;
     pos = fresh; render();
     loading(true, t('loading.send'));
     const r = await api('punch', authBody({ type: type, lat: fresh.lat, lng: fresh.lng, acc: fresh.acc, device: deviceId() }),
