@@ -1022,13 +1022,17 @@ function tick() {
 }
 
 /* ─── 定位 ─── */
+let foregroundSince = Date.now();
+document.addEventListener('visibilitychange', () => { foregroundSince = Date.now(); });
+
 function startWatch() {
+  foregroundSince = Date.now();
   gpsState('', 'gps.locating', null, 'gps.locatingSub', null);
   if (!navigator.geolocation) return gpsState('bad', 'gps.noSupport', null, 'gps.noSupportSub', null);
   if (!window.isSecureContext) return gpsState('bad', 'gps.noHttps', null, 'gps.noHttpsSub', null);
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = navigator.geolocation.watchPosition(
-    p => { pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; render(); },
+    p => { pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, timestamp: p.timestamp }; render(); },
     err => gpsError(err),
     { enableHighAccuracy: true, timeout: 20000, maximumAge: 5000 }
   );
@@ -1103,6 +1107,16 @@ function refreshButtons() {
 }
 
 /** 打卡當下重新抓一次「新鮮」座標，不吃快取 */
+function recentPunchPosition() {
+  if (!pos || !near || !cfg || document.visibilityState !== 'visible') return null;
+  const age = Date.now() - pos.timestamp;
+  const maxAccuracy = Math.min(50, cfg.accuracyLimit);
+  const radius = Math.min(200, near.radius);
+  if (!(pos.timestamp >= foregroundSince && age >= 0 && age <= 10000 &&
+        pos.acc >= 0 && pos.acc <= maxAccuracy && near.dist + pos.acc <= radius)) return null;
+  return pos;
+}
+
 function freshPosition() {
   return new Promise((resolve, reject) => {
     navigator.geolocation.getCurrentPosition(
@@ -1363,7 +1377,7 @@ async function punch(type) {
   const before = todayRows.filter(r => r.type === type).length;
   busy = true; refreshButtons(); loading(true, t('loading.locate'));
   try {
-    const fresh = await freshPosition();
+    const fresh = recentPunchPosition() ?? await freshPosition();
     pos = fresh; render();
     loading(true, t('loading.send'));
     const r = await api('punch', authBody({ type: type, lat: fresh.lat, lng: fresh.lng, acc: fresh.acc, device: deviceId() }),
